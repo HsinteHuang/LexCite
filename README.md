@@ -194,3 +194,81 @@ npm run build  # 產出靜態檔案至 ./out
 | `CLASP_RC_JSON` | `clasp login` (`~/.clasprc.json`) | GitHub Secrets | GitHub Actions 自動部署 GAS |
 | `GAS_SCRIPT_ID` / `GAS_DEPLOYMENT_ID` | GAS 專案設定與部署管理 | GitHub Secrets | 固定更新同一個 GAS Web App |
 | `GH_PUSH_TOKEN` | GitHub Fine-grained PAT | GCP Secret Manager | GCP 台灣機房推回 JSON 與截圖至 `main` |
+
+---
+
+## 十、專案檔案與功能清冊
+
+### 1. 根目錄與組態檔
+
+| 檔案路徑 | 功能說明 |
+| :--- | :--- |
+| `README.md` | 專案說明文件，涵蓋系統架構、判決解析規則、截圖規範、自動化管線、金鑰設定與檔案清冊。 |
+| `package.json` | 定義專案名稱、相依套件（Next.js、React、`@xyflow/react`、`lucide-react`、Tailwind CSS）與 `dev` / `build` / `start` 指令。 |
+| `package-lock.json` | 鎖定 npm 相依套件的精確版本，確保本地與 CI/CD 建置環境一致。 |
+| `next.config.ts` | Next.js 設定檔，啟用純靜態匯出（`output: "export"`）、設定 `NEXT_PUBLIC_BASE_PATH` 並關閉圖片最佳化（`images.unoptimized: true`）。 |
+| `next-env.d.ts` | Next.js 自動產生的 TypeScript 型別宣告檔。 |
+| `tsconfig.json` | TypeScript 編譯設定與 `@/*` 路徑別名定義。 |
+| `postcss.config.mjs` | PostCSS 組態檔，設定 Tailwind CSS v4 編譯外掛。 |
+| `Dockerfile` | GCP Cloud Run Job 容器映像檔定義（Python 3.12 + `git` + `unar`），打包 `scripts/` 同步與佇列處理腳本。 |
+| `.gitignore` | Git 忽略清單，排除 `node_modules/`、`.next/`、`out/`、`.env*`、`scripts/sync.log` 與各類憑證 JSON 檔。 |
+
+### 2. GitHub Actions 工作流程（`.github/workflows/`）
+
+| 檔案路徑 | 功能說明 |
+| :--- | :--- |
+| `.github/workflows/deploy.yml` | 推送至 `main` 時建置 Next.js 靜態網站並部署至 GitHub Pages，結束後自動清理舊紀錄僅保留最近 5 筆。 |
+| `.github/workflows/deploy-gas.yml` | 當 `gas/**` 異動推上 `main` 時，透過 `@google/clasp` 自動推送並原地更新同一個 GAS Web App 部署。 |
+| `.github/workflows/process-queue.yml` | 每 2 小時自動執行（或手動指定 `jid`），執行 `scripts/process_gdrive_queue.py` 解析待處理案件並提交更新。 |
+| `.github/workflows/sync-opendata-gdrive.yml` | 手動或台灣自架 Runner 備用的 OpenData 月包同步至 Google Drive 工作流程（無排程）。 |
+
+### 3. 前端頁面與元件（`src/`）
+
+| 檔案路徑 | 功能說明 |
+| :--- | :--- |
+| `src/app/layout.tsx` | 全站根版面配置，包含頁首導覽列、頁尾聲明與全站 `noindex, nofollow` 搜尋引擎阻擋設定。 |
+| `src/app/globals.css` | 全域樣式設定，匯入 Tailwind CSS 與 `@xyflow/react` 樣式。 |
+| `src/app/page.tsx` | 首頁伺服器元件，讀取全部案件 JSON 並傳入 `CaseDirectory`，同時顯示最近部署時間（台灣時間）。 |
+| `src/app/cases/[slug]/page.tsx` | 個別案件專頁，依序呈現基本資訊與統計卡、分類判決字號圖卡、三層階層圖譜、爭點／論點雙欄及判決理由與截圖。 |
+| `src/components/CaseDirectory.tsx` | 首頁案件目錄與搜尋篩選元件，含司法院網址白名單驗證、送出待解析判決至 GAS/GitHub 及「Google Drive 待解析佇列」即時面板。 |
+| `src/components/CitationGraph.tsx` | 基於 `@xyflow/react` 的三層互動式引用階層圖譜（本案判決 → 論點＋法條 → 引用判決），支援依立場篩選節點。 |
+| `src/components/CitationModal.tsx` | 引用細節彈出視窗，顯示立場徽章、案號、判決日期、引用重點、對應爭點與論點、原文段落、劃記截圖與司法院閱讀連結。 |
+| `src/components/HighlightImageThumb.tsx` | 判決書劃記截圖縮圖元件，處理 `withBasePath` 路徑前綴並提供 Lightbox 點擊放大檢視。 |
+| `src/components/StanceBadge.tsx` | 立場徽章元件與 `STANCE_META` 色碼定義（`aligned` 見解相符／翡翠綠、`partial` 部分支持／琥珀黃、`indirect_lower` 原審見解／天空藍）。 |
+| `src/lib/cases.ts` | 伺服器端案件資料讀取工具（`getAllCases`、`getCaseBySlug`），從 `src/data/cases/*.json` 載入並依判決日期排序。 |
+| `src/types/judgment.ts` | 全站核心 TypeScript 型別定義（`StanceType`、`CitationOccurrence`、`CitedJudgment`、`JudgmentCase` 等）。 |
+
+### 4. 案件資料與公開靜態資源（`src/data/cases/`、`public/`）
+
+| 檔案路徑 | 功能說明 |
+| :--- | :--- |
+| `src/data/cases/TNHV-113-上-127-20260210-1.json` | 臺灣高等法院臺南分院 113 年度上字第 127 號案件之結構化解析與引用關係資料。 |
+| `src/data/cases/TPDM-114-訴-51-20260416-2.json` | 臺灣臺北地方法院 114 年度訴字第 51 號案件之結構化解析與引用關係資料。 |
+| `src/data/cases/TPHV-114-重上-117-20260929-2.json` | 臺灣高等法院 114 年度重上字第 117 號案件之結構化解析與引用關係資料。 |
+| `src/data/cases/TPHV-114-重上-286-20261103-1.json` | 臺灣高等法院 114 年度重上字第 286 號案件之結構化解析與引用關係資料。 |
+| `src/data/cases/TPSV-115-台上-1001-20260902-1.json` | 最高法院 115 年度台上字第 1001 號案件之結構化解析與引用關係資料。 |
+| `public/robots.txt` | 搜尋引擎爬蟲阻擋設定（`User-agent: *`、`Disallow: /`）。 |
+| `public/screenshots/TNHV-113-上-127-20260210-1/*.png` | 臺南高分院 113 年度上字第 127 號案件之引用段落與判決理由（`REASON-03`、`REASON-04`）PyMuPDF 劃記截圖（共 13 張）。 |
+| `public/screenshots/TPDM-114-訴-51-20260416-2/*.png` | 臺北地院 114 年度訴字第 51 號案件之引用段落與判決理由（`REASON-02`）PyMuPDF 劃記截圖（共 9 張）。 |
+| `public/screenshots/TPHV-114-重上-286-20261103-1/*.png` | 臺灣高院 114 年度重上字第 286 號案件之引用段落與判決理由（`REASON-01`、`REASON-03`）PyMuPDF 劃記截圖（共 10 張）。 |
+
+### 5. Google Apps Script 佇列服務（`gas/`）
+
+| 檔案路徑 | 功能說明 |
+| :--- | :--- |
+| `gas/Code.gs` | GAS Web App 主程式，提供 `doGet` / `doPost` 讀寫 Google Drive `pending_queue.json`，具 `LockService` 併發鎖、網址／`JID` 驗證、去重與 `ADMIN_KEY` 狀態更新保護。 |
+| `gas/appsscript.json` | GAS 專案組態檔，設定 `Asia/Taipei` 時區、V8 執行環境與匿名可存取之 Web App 權限。 |
+
+### 6. Python 資料同步、解析與截圖腳本（`scripts/`）
+
+| 檔案路徑 | 功能說明 |
+| :--- | :--- |
+| `scripts/opendata_sync.py` | 司法院 OpenData 裁判書 `.rar` 月包同步工具，支援上傳至 Google Drive（OAuth 2.0 / Service Account）、`--list`、`--auth`、`SYNC_LIMIT` 及 `--download-dir` 斷點續傳。 |
+| `scripts/process_gdrive_queue.py` | 第一階段佇列處理腳本，從 GAS 讀取待處理案件、自 Google Drive 抓取月份 `.rar` 並以 `lsar`/`unar` 擷取單筆 JSON（或退回夜間 `/JDoc` API），產生圖譜並更新 GAS 狀態。 |
+| `scripts/fetch_and_parse.py` | 司法院夜間單筆 API（`/Auth`、`/JDoc`）抓取器與規則式判決解析器，負責案號抽取、立場分類、爭點論點切分，並於有 `JFULLPDF` 時產製截圖。 |
+| `scripts/highlight_pdf.py` | PyMuPDF（`fitz`）與 Pillow PDF 劃記截圖工具，依字元座標定位多行中文段落、繪製螢光筆／邊條／底線／理由編號圓圈並支援跨頁拼接。 |
+| `scripts/cloudrun_queue.py` | GCP Cloud Run（`asia-east1`）夜間排程進入點，檢查 GAS 佇列、淺層 clone 儲存庫、執行 `process_gdrive_queue.main()` 並推回產出檔案至 `main`。 |
+| `scripts/gdrive_queue.py` | 本機命令列工具，用於直接讀取或手動更新 Google Drive 中的 `pending_queue.json`（`list`、`mark-done`、`mark-failed`）。 |
+| `scripts/requirements.txt` | Python 腳本相依套件清單（`google-api-python-client`、`google-auth`、`pymupdf`、`pillow`）。 |
+| `scripts/run_opendata_sync.bat` | Windows 工作排程器用批次檔，設定 UTF-8 編碼後執行 `opendata_sync.py` 並將輸出寫入 `scripts/sync.log`。 |
+
