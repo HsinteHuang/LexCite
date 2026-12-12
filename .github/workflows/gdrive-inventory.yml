@@ -1,0 +1,57 @@
+name: Google Drive Archive Inventory
+
+on:
+  workflow_dispatch:
+    inputs:
+      show_all_files:
+        description: "Print full list of all archive files in the summary"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Google Drive API client
+        run: pip install google-api-python-client google-auth
+
+      - name: Run read-only Google Drive inventory
+        env:
+          GDRIVE_OAUTH_JSON: ${{ secrets.GDRIVE_OAUTH_JSON }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          SHOW_ALL_FILES: ${{ github.event.inputs.show_all_files }}
+        run: |
+          if [ -z "$GDRIVE_FOLDER_ID" ]; then
+            echo "Missing GDRIVE_FOLDER_ID secret."
+            exit 1
+          fi
+          if [ -z "$GDRIVE_OAUTH_JSON" ] && [ -z "$GDRIVE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Missing GDRIVE_OAUTH_JSON or GDRIVE_SERVICE_ACCOUNT_JSON secret."
+            exit 1
+          fi
+          python3 scripts/gdrive_inventory.py
+
+      - name: Prune old workflow runs (keep latest 5 completed)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="gdrive-inventory.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
+          for id in $IDS; do
+            echo "Deleting old workflow run $id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done

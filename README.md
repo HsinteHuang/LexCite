@@ -98,7 +98,7 @@
 3. **GAS 自動化部署**（`.github/workflows/deploy-gas.yml`）：
    * 當 `gas/**` 有異動推上 `main` 時，透過 `@google/clasp` 自動 `push` 並原地更新同一個 Web App 部署（維持固定網址）。需設定 Secrets：`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
 4. **Actions 執行紀錄自動清理**：
-   * 全專案 4 條 workflows（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
+   * 全專案 5 條 workflows（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`、`gdrive-inventory.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
 
 ---
 
@@ -204,6 +204,8 @@ npm run build  # 產出靜態檔案至 ./out
 | 檔案路徑 | 功能說明 |
 | :--- | :--- |
 | `README.md` | 專案說明文件，涵蓋系統架構、判決解析規則、截圖規範、自動化管線、金鑰設定與檔案清冊。 |
+| `Gemini_API.md` | Google Gemini API 申請流程、安全原則、各環境金鑰設定、`google-genai` SDK 測試與模型選用指南。 |
+| `GCP_AUTO.md` | GitHub 觸發 GCP Cloud Run Jobs 自動化部署架構比較、最小權限 IAM 與 WIF 認證規劃文件。 |
 | `package.json` | 定義專案名稱、相依套件（Next.js、React、`@xyflow/react`、`lucide-react`、Tailwind CSS）與 `dev` / `build` / `start` 指令。 |
 | `package-lock.json` | 鎖定 npm 相依套件的精確版本，確保本地與 CI/CD 建置環境一致。 |
 | `next.config.ts` | Next.js 設定檔，啟用純靜態匯出（`output: "export"`）、設定 `NEXT_PUBLIC_BASE_PATH` 並關閉圖片最佳化（`images.unoptimized: true`）。 |
@@ -221,6 +223,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `.github/workflows/deploy-gas.yml` | 當 `gas/**` 異動推上 `main` 時，透過 `@google/clasp` 自動推送並原地更新同一個 GAS Web App 部署。 |
 | `.github/workflows/process-queue.yml` | 每 2 小時自動執行（或手動指定 `jid`），執行 `scripts/process_gdrive_queue.py` 解析待處理案件並提交更新。 |
 | `.github/workflows/sync-opendata-gdrive.yml` | 手動或台灣自架 Runner 備用的 OpenData 月包同步至 Google Drive 工作流程（無排程）。 |
+| `.github/workflows/gdrive-inventory.yml` | 手動觸發之唯讀 Google Drive 容量盤點工作流程，執行 `scripts/gdrive_inventory.py` 產出年份分布與 BigQuery 費用推估報表。 |
 
 ### 3. 前端頁面與元件（`src/`）
 
@@ -269,6 +272,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `scripts/highlight_pdf.py` | PyMuPDF（`fitz`）與 Pillow PDF 劃記截圖工具，依字元座標定位多行中文段落、繪製螢光筆／邊條／底線／理由編號圓圈並支援跨頁拼接。 |
 | `scripts/cloudrun_queue.py` | GCP Cloud Run（`asia-east1`）夜間排程進入點，檢查 GAS 佇列、淺層 clone 儲存庫、執行 `process_gdrive_queue.main()` 並推回產出檔案至 `main`。 |
 | `scripts/gdrive_queue.py` | 本機命令列工具，用於直接讀取或手動更新 Google Drive 中的 `pending_queue.json`（`list`、`mark-done`、`mark-failed`）。 |
+| `scripts/gdrive_inventory.py` | 唯讀 Google Drive 容量盤點腳本，統計壓縮月包總數、年份容量與缺漏月份，並推估 BigQuery 儲存月費。 |
 | `scripts/requirements.txt` | Python 腳本相依套件清單（`google-api-python-client`、`google-auth`、`pymupdf`、`pillow`）。 |
 | `scripts/run_opendata_sync.bat` | Windows 工作排程器用批次檔，設定 UTF-8 編碼後執行 `opendata_sync.py` 並將輸出寫入 `scripts/sync.log`。 |
 
