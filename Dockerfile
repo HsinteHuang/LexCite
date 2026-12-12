@@ -1,0 +1,13 @@
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends git unar ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY scripts/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY scripts/opendata_sync.py scripts/process_gdrive_queue.py scripts/fetch_and_parse.py scripts/highlight_pdf.py scripts/cloudrun_queue.py ./
+
+CMD ["python3", "opendata_sync.py"]

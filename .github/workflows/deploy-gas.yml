@@ -1,0 +1,67 @@
+name: Deploy Google Apps Script (clasp)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "gas/**"
+      - ".github/workflows/deploy-gas.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  deploy-gas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Configure clasp credentials and scriptId
+        id: creds
+        env:
+          CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASP_RC_JSON" ] || [ -z "$GAS_SCRIPT_ID" ]; then
+            echo "Missing CLASP_RC_JSON or GAS_SCRIPT_ID secret. Skipping GAS auto-deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$CLASP_RC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"."}\n' "$GAS_SCRIPT_ID" > gas/.clasp.json
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push and deploy Web App
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: gas
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: |
+          clasp push --force
+          if [ -n "$GAS_DEPLOYMENT_ID" ]; then
+            clasp deploy --deploymentId "$GAS_DEPLOYMENT_ID" --description "Auto-deploy (${GITHUB_SHA::7})"
+          else
+            clasp deploy --description "Auto-deploy (${GITHUB_SHA::7})"
+          fi
+
+      - name: Prune old workflow runs (keep latest 5 completed)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="deploy-gas.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
+          for id in $IDS; do
+            echo "Deleting old workflow run $id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done

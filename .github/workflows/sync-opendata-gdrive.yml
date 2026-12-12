@@ -1,0 +1,62 @@
+name: Sync Judicial OpenData Archive to Google Drive (Manual / Self-Hosted)
+
+# Note: Automated monthly sync runs on GCP Cloud Run Job (`lexcite-opendata-sync` in `asia-east1` Taiwan)
+# via Cloud Scheduler, because `opendata.judicial.gov.tw` blocks overseas GitHub Actions runner IPs.
+# This workflow is kept for manual dispatch (e.g. on a Taiwan self-hosted runner) without a cron schedule.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fileset_id:
+        description: "Optional fileSetId (leave empty to sync the newest monthly archive in category 051)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  sync-to-gdrive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Google Drive API client
+        run: pip install google-api-python-client google-auth
+
+      - name: Download from OpenData and upload to Google Drive
+        env:
+          OPENDATA_USER: ${{ secrets.OPENDATA_USER }}
+          OPENDATA_PWD: ${{ secrets.OPENDATA_PWD }}
+          GDRIVE_OAUTH_JSON: ${{ secrets.GDRIVE_OAUTH_JSON }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          FILESET_ID: ${{ github.event.inputs.fileset_id }}
+        run: |
+          if [ -z "$OPENDATA_USER" ] || [ -z "$OPENDATA_PWD" ] || [ -z "$GDRIVE_FOLDER_ID" ]; then
+            echo "Missing required secrets (OPENDATA_USER, OPENDATA_PWD, GDRIVE_FOLDER_ID). Skipping."
+            exit 0
+          fi
+          if [ -z "$GDRIVE_OAUTH_JSON" ] && [ -z "$GDRIVE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Missing GDRIVE_OAUTH_JSON or GDRIVE_SERVICE_ACCOUNT_JSON. Skipping."
+            exit 0
+          fi
+          python3 scripts/opendata_sync.py "$FILESET_ID"
+
+      - name: Prune old workflow runs (keep latest 5 completed)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="sync-opendata-gdrive.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
+          for id in $IDS; do
+            echo "Deleting old workflow run $id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done

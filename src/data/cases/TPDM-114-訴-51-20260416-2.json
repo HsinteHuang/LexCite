@@ -1,0 +1,235 @@
+{
+  "slug": "TPDM-114-訴-51-20260416-2",
+  "fjudId": "TPDM,114,訴,51,20260416,2",
+  "title": "臺灣臺北地方法院 114 年度訴字第 51 號刑事判決",
+  "court": "臺灣臺北地方法院",
+  "caseNumber": "114 年度訴字第 51 號",
+  "caseType": "刑事",
+  "cause": "過失致死等",
+  "judgmentDate": "2026-04-16",
+  "rocDate": "民國 115 年 04 月 16 日",
+  "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDM,114%2c%e8%a8%b4%2c51%2c20260416%2c2",
+  "fjudPdfUrl": "https://judgment.judicial.gov.tw/FILES/TPDM/114%2c%e8%a8%b4%2c51%2c20260416%2c2.pdf",
+  "overview": "本案係針對兒福聯盟社工陳尚潔涉過失致死及偽造文書案件之第一審刑事判決。判決就過失犯之注意義務與預見可能性、保證人地位與不純正不作為犯、以及無罪部分之證據法則與舉證責任，分別援引最高法院多則判決與判例，並於事實欄交代相關保母凌虐致死案之另案裁判結果。",
+  "issues": [
+    "被告身為兒福聯盟出養社工，是否對受保母全日托育之劉童負有法律上「保證人地位」及防免危險發生之注意義務？",
+    "被告於訪視、收受傷勢照片及異常狀況時之不作為，是否違反注意義務且與劉童死亡結果具相當因果關係？",
+    "被告於第 26、44 號工作紀錄所載內容，是否構成刑法第 216 條、第 215 條行使業務登載不實文書罪？"
+  ],
+  "arguments": [
+    {
+      "label": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
+      "content": "被告因契約及執行出養業務而立於危險源監督與保護之保證人地位，客觀上非不能注意並具有蒐集資訊與通報防免之可能性，竟疏未注意致生死亡結果，構成刑法第 276 條過失致人於死罪。",
+      "statutes": [
+        "刑法第14條第1項",
+        "刑法第15條",
+        "刑法第276條"
+      ]
+    },
+    {
+      "label": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
+      "content": "依最高法院歷來判例意旨，犯罪事實應依證據達到通常一般人均不致懷疑之確信程度；檢察官就第 26、44 號紀錄所舉證據尚不足證明被告有明知不實而登載之故意，應諭知無罪。",
+      "statutes": [
+        "刑事訴訟法第154條第2項",
+        "刑事訴訟法第301條第1項",
+        "刑法第216條、第215條"
+      ]
+    }
+  ],
+  "reasoning": [
+    {
+      "section": "貳、實體部分 一、認定犯罪事實所憑之證據及理由｜保證人地位與注意義務違反",
+      "summary": "法院依兒福聯盟出養契約及社工業務職責，認定被告對劉童負有保護及危險源監督之保證人地位與蒐集資訊義務；就劉童出現不明大片瘀傷、體重驟降、神情呆滯及脫牙等異常警訊，客觀上具預見及通報防免可能性，竟疏未深入查證與通報，違反注意義務並與死亡結果具相當因果關係。",
+      "highlightPage": 14,
+      "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-110-台上-183__p14__o1.png"
+    },
+    {
+      "section": "貳、實體部分 二、論罪科刑｜過失致人於死罪之量刑認定",
+      "summary": "依刑法第 276 條過失致人於死罪論處，審酌被告犯後態度、社會影響及專業倫理責任，量處有期徒刑 2 年，並說明本案無應予沒收之犯罪所得或物品。",
+      "highlightPage": 34,
+      "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/REASON-02__p34__o1.png"
+    },
+    {
+      "section": "參、無罪部分｜業務登載不實罪嫌之認定",
+      "summary": "依無罪推定與嚴格證明法則，檢察官所舉事證尚無法使法院形成被告主觀上明知不實而於第 26、44 號工作紀錄偽造登載之確信，故就被訴行使業務登載不實文書部分諭知無罪。",
+      "highlightPage": 36,
+      "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-40-台上-86__p36__o1.png"
+    }
+  ],
+  "stats": {
+    "totalCitations": 8,
+    "alignedCount": 8,
+    "partialCount": 0,
+    "indirectLowerCount": 0
+  },
+  "citations": [
+    {
+      "id": "TPDM-113-國審訴-1",
+      "caseNumber": "臺灣臺北地方法院 113 年度國審訴字第 1 號",
+      "court": "臺灣臺北地方法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "事實欄引用本院另案對合作保母劉彩萱涉凌虐致死等案件之第一審判決結果，作為本案事實背景基礎。",
+      "occurrences": [
+        {
+          "section": "事實欄 二、",
+          "stance": "aligned",
+          "excerpt": "兒福聯盟於同年8月間，安排自行招募、審核之合作保母劉彩萱（所涉凌虐致死等案件，經本院以113年度國審訴字第1號判決判處無期徒刑，經臺灣高等法院以114年度國審上重訴字第4號判決駁回劉彩萱上訴，現由最高法院審理中）擔任劉童全日托育照護",
+          "highlightPage": 1,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPDM-113-國審訴-1__p01-02__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 1｜被告是否對劉童負有保證人地位及防免危險之注意義務",
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）"
+    },
+    {
+      "id": "TPHM-114-國審上重訴-4",
+      "caseNumber": "臺灣高等法院 114 年度國審上重訴字第 4 號",
+      "court": "臺灣高等法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "事實欄引用臺灣高等法院駁回劉彩萱上訴之第二審判決，說明另案審理進度與事實認定。",
+      "occurrences": [
+        {
+          "section": "事實欄 二、",
+          "stance": "aligned",
+          "excerpt": "所涉凌虐致死等案件，經本院以113年度國審訴字第1號判決判處無期徒刑，經臺灣高等法院以114年度國審上重訴字第4號判決駁回劉彩萱上訴，現由最高法院審理中",
+          "highlightPage": 2,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPHM-114-國審上重訴-4__p02__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 1｜被告是否對劉童負有保證人地位及防免危險之注意義務",
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）"
+    },
+    {
+      "id": "TPSM-110-台上-183",
+      "caseNumber": "最高法院 110 年度台上字第 183 號",
+      "court": "最高法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，闡明過失犯注意義務之違反，須以行為人客觀上有預見可能且具防止避免之可能性為要件。",
+      "occurrences": [
+        {
+          "section": "理由欄 貳、一、㈣",
+          "stance": "aligned",
+          "excerpt": "至行為人是否違反「注意義務」仍應以行為人在客觀上得否預見並避免法益侵害結果為其要件，於依日常生活經驗中有預見可能，且事實上具防止避免之可能性時，方得課以過失責任（最高法院110年度台上字第183號判決意旨參照）。",
+          "highlightPage": 14,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-110-台上-183__p14__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 1｜被告是否負有注意義務及預見可能性",
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）"
+    },
+    {
+      "id": "TPSM-112-台上-1663",
+      "caseNumber": "最高法院 112 年度台上字第 1663 號",
+      "court": "最高法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，說明不純正不作為犯之「保證人地位」來源，以及違反注意義務與結果間具相當因果關係時應負過失責任。",
+      "occurrences": [
+        {
+          "section": "理由欄 貳、一、㈣",
+          "stance": "aligned",
+          "excerpt": "如自願承擔義務、最近親屬、危險共同體、違背義務之危險前行為及對危險源監督義務者，均具有保證人地位；又具保證人地位之行為人，且客觀上並非不能注意，竟疏未注意，違反注意義務，結果之發生，於客觀上可歸責於其過失行為而具相當因果關係，即應就其預見可能性之結果負過失犯罪責（最高法院112年度台上字第1663、5249號等判決意旨參照）。",
+          "highlightPage": 14,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-112-台上-1663__p14__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜被告之不作為是否具保證人地位並與死亡結果具相當因果關係",
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）"
+    },
+    {
+      "id": "TPSM-112-台上-5249",
+      "caseNumber": "最高法院 112 年度台上字第 5249 號",
+      "court": "最高法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "與 112 年度台上字第 1663 號合併援引，採為判斷保證人地位、危險源監督義務及過失不純正不作為犯相當因果關係之依據。",
+      "occurrences": [
+        {
+          "section": "理由欄 貳、一、㈣",
+          "stance": "aligned",
+          "excerpt": "如自願承擔義務、最近親屬、危險共同體、違背義務之危險前行為及對危險源監督義務者，均具有保證人地位；又具保證人地位之行為人，且客觀上並非不能注意，竟疏未注意，違反注意義務，結果之發生，於客觀上可歸責於其過失行為而具相當因果關係，即應就其預見可能性之結果負過失犯罪責（最高法院112年度台上字第1663、5249號等判決意旨參照）。",
+          "highlightPage": 14,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-112-台上-5249__p14__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜被告之不作為是否具保證人地位並與死亡結果具相當因果關係",
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）"
+    },
+    {
+      "id": "TPSM-40-台上-86",
+      "caseNumber": "最高法院 40 年台上字第 86 號",
+      "court": "最高法院",
+      "caseCategory": "刑事判例",
+      "primaryStance": "aligned",
+      "summary": "於無罪部分採納該判例意旨，重申犯罪事實應依證據認定，證據不足時不得以推測或擬制之方法作為裁判基礎。",
+      "occurrences": [
+        {
+          "section": "參、無罪部分 二、",
+          "stance": "aligned",
+          "excerpt": "犯罪事實之認定應憑證據，如未能發現相當證據，或證據不足以證明，自不能以推測或擬制之方法，作為裁判基礎（最高法院40年台上字第86號判例意旨參照）。",
+          "highlightPage": 36,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-40-台上-86__p36__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
+      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）"
+    },
+    {
+      "id": "TPSM-76-台上-4986",
+      "caseNumber": "最高法院 76 年台上字第 4986 號",
+      "court": "最高法院",
+      "caseCategory": "刑事判例",
+      "primaryStance": "aligned",
+      "summary": "於無罪部分採納該判例意旨，闡明無論直接或間接證據，皆須達通常一般人均不致有所懷疑之確信程度，否則應諭知無罪。",
+      "occurrences": [
+        {
+          "section": "參、無罪部分 二、",
+          "stance": "aligned",
+          "excerpt": "無論直接證據或間接證據，其為訴訟上之證明，須於通常一般之人均不致有所懷疑，而得確信其為真實之程度者，始得據為有罪之認定，倘其證明尚未達到此一程度，而有合理之懷疑存在而無從使事實審法院得有罪之確信時，即應由法院為諭知被告無罪之判決（最高法院76年台上字第4986號判例意旨參照）。",
+          "highlightPage": 36,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-76-台上-4986__p36__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
+      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）"
+    },
+    {
+      "id": "TPSM-92-台上-128",
+      "caseNumber": "最高法院 92 年台上字第 128 號",
+      "court": "最高法院",
+      "caseCategory": "刑事判例",
+      "primaryStance": "aligned",
+      "summary": "於無罪部分採納該判例意旨，確認檢察官對犯罪事實負實質舉證責任，基於無罪推定原則，舉證不足應為無罪判決。",
+      "occurrences": [
+        {
+          "section": "參、無罪部分 二、",
+          "stance": "aligned",
+          "excerpt": "又檢察官對於起訴之犯罪事實，應負提出證據及說服之實質舉證責任。倘其所提出之證據，不足為被告有罪之積極證明，或其指出證明之方法，無從說服法院以形成被告有罪之心證，基於無罪推定之原則，自應為被告無罪判決之諭知（最高法院92年台上字第128號判例意旨參照）。",
+          "highlightPage": 36,
+          "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-92-台上-128__p36__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
+      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）"
+    }
+  ]
+}

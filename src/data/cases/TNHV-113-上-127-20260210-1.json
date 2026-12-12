@@ -1,0 +1,284 @@
+{
+  "slug": "TNHV-113-上-127-20260210-1",
+  "fjudId": "TNHV,113,上,127,20260210,1",
+  "title": "臺灣高等法院 臺南分院 113 年度上字第 127 號民事判決",
+  "court": "臺灣高等法院臺南分院",
+  "caseNumber": "113 年度上字第 127 號",
+  "caseType": "民事",
+  "cause": "確認通行權存在等",
+  "judgmentDate": "2026-02-10",
+  "rocDate": "民國 115 年 02 月 10 日",
+  "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TNHV%2c113%2c%e4%b8%8a%2c127%2c20260210%2c1",
+  "fjudPdfUrl": "https://judgment.judicial.gov.tw/FILES/TNHV/113%2c%e4%b8%8a%2c127%2c20260210%2c1.pdf",
+  "overview": "本案係上訴人主張袋地通行權存在並請求拆除圍牆之民事第二審判決。法院認定系爭土地已有通路可聯絡公路並供一般人車進出，並非無適宜聯絡之袋地，且鄰地通行權旨在解決基本通行問題而非滿足建築法規或最大經濟利益，遂駁回上訴及追加之訴，維持第一審判決。",
+  "issues": [
+    "上訴人所有系爭 3 筆土地，是否因與公路無適宜聯絡致不能為通常使用，而屬民法第 787 條、第 789 條之袋地或準袋地？",
+    "鄰地通行權之「通常使用」是否應以都市計畫住宅區之建築法規（如私設通路須達 5 公尺寬度始能申請建照）作為判斷基準？",
+    "上訴人請求確認就 000 地號 A 部分有通行權存在，並追加請求拆除 B、C 部分圍牆，有無理由？"
+  ],
+  "arguments": [
+    {
+      "label": "論點一｜特定處所通行權請求屬確認之訴",
+      "content": "上訴人係請求確認就特定 A 部分土地有通行權，性質為確認之訴而非形成之訴，法院應受其聲明拘束。",
+      "statutes": [
+        "民事訴訟法第247條",
+        "民法第779條第4項"
+      ]
+    },
+    {
+      "label": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地",
+      "content": "系爭土地可經由原分割預留之 2 公尺寬水泥空地供一般人車進出聯絡至公路，且北、南側亦各臨計畫道路得申請建照；鄰地通行權不在解決建築規劃或實現最大經濟利益，周圍地所有人無犧牲重大財產權之義務。",
+      "statutes": [
+        "民法第787條第1項",
+        "民法第789條第1項",
+        "建築技術規則第163條"
+      ]
+    },
+    {
+      "label": "論點三｜維持原審判決並駁回上訴及追加之訴",
+      "content": "原審為上訴人敗訴之判決經核並無不合，上訴及追加請求拆除圍牆均無理由，併予駁回。",
+      "statutes": [
+        "民事訴訟法第449條第1項",
+        "民事訴訟法第78條"
+      ]
+    }
+  ],
+  "reasoning": [
+    {
+      "section": "得心證之理由（六、㈡）｜確認利益與確認之訴性質",
+      "summary": "上訴人就特定 000 地號 A 部分土地訴請確認通行權存在，法律上地位不安狀態能以確認判決除去，具確認利益；且依最高法院 107 年度台上字第 1445 號裁定意旨，本件屬確認之訴而非形成之訴，法院應受當事人聲明之拘束。",
+      "highlightPage": 8,
+      "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-107-台上-1445__p08__o1.png"
+    },
+    {
+      "section": "得心證之理由（六、㈢）｜鄰地通行權之法理基準",
+      "summary": "援引最高法院 105 年度台上字第 187 號、95 年度台上字第 2653 號、83 年度台上字第 1606 號、109 年度台上字第 2488 號、109 年度台上字第 718 號、111 年度台上字第 77 號及 110 年度台上字第 2771 號判決意旨，闡明鄰地通行權旨在解決一般人車進出聯絡公路之基本問題，不在解決建築法規或實現袋地最大經濟利益。",
+      "highlightPage": 8,
+      "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-105-台上-187__p08__o1.png"
+    },
+    {
+      "section": "得心證之理由（六、㈣～㈥）｜現有通路足供通常使用，非屬袋地",
+      "summary": "查明 000-1 地號為供公眾通行之道路，而 000 地號於 66 年重測前分割時即已預留作為 2 公尺寬之道路供共有人通行使用至今，長度僅 37.57 公尺且現況人車進出無礙，系爭 3 筆土地並非與公路無適宜聯絡之袋地，亦無民法第 789 條之適用。",
+      "highlightPage": 10,
+      "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/REASON-03__p10__o1.png"
+    },
+    {
+      "section": "得心證之理由（六、㈦）｜建築法規與計畫道路之檢討",
+      "summary": "依臺南市政府工務局兩次函覆，系爭 000、000-2 地號土地北、南側本得分別臨接計畫道路申請建築執照；且建築技術規則僅規範行政機關與申請人，周圍地所有人不受拘束，亦無犧牲重大財產權以實現袋地最大經濟利益之義務，上訴人主張準袋地尚難認可採。",
+      "highlightPage": 17,
+      "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/REASON-04__p17-18__o1.png"
+    }
+  ],
+  "stats": {
+    "totalCitations": 9,
+    "alignedCount": 7,
+    "partialCount": 1,
+    "indirectLowerCount": 1
+  },
+  "citations": [
+    {
+      "id": "TNDV-112-訴-585",
+      "caseNumber": "臺灣臺南地方法院 112 年度訴字第 585 號",
+      "rocDate": "民國 113 年 03 月 12 日",
+      "court": "臺灣臺南地方法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "indirect_lower",
+      "summary": "本案第一審原審判決（民國 113 年 3 月 12 日）。上訴人對該第一審判決提起上訴，經本院審理後認原審判決並無不當，駁回上訴。",
+      "occurrences": [
+        {
+          "section": "訴訟緣由（首段）",
+          "stance": "indirect_lower",
+          "excerpt": "上列當事人間請求確認通行權存在等事件，上訴人對於中華民國113年3月12日臺灣臺南地方法院112年度訴字第585號第一審判決提起上訴，並為訴之追加，本院於115年1月20日言詞辯論終結，判決如下：",
+          "highlightPage": 1,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TNDV-112-訴-585__p01__o1.png"
+        },
+        {
+          "section": "貳、實體部分 三、（上訴與原審敗訴範圍）",
+          "stance": "indirect_lower",
+          "excerpt": "三、原審為上訴人敗訴之判決，上訴人不服，提起上訴，上訴聲明：㈠原判決關於駁回上訴人後開請求部分廢棄。㈡確認上訴人就被上訴人所有000地號土地，如附圖所示A部分（面積37.32平方公尺）之範圍內有通行權存在。㈢被上訴人不得為任何妨害上訴人通行前項土地之行為。並追加聲明：被上訴人應將前項土地，如附圖所示B、C部分之系爭地上物拆除。\n（上訴人於原審另請求被上訴人應容忍上訴人在000地號土地鋪設柏油、施作排水溝、架設電力及電信設施、埋設自來水管路部分，已於本院成立調解，不在本件審理範圍。）",
+          "highlightPage": 4,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TNDV-112-訴-585__p04__o2.png"
+        },
+        {
+          "section": "貳、實體部分 七、（維持原判決）",
+          "stance": "indirect_lower",
+          "excerpt": "七、綜上所述，上訴人依民法第789條規定，請求㈠確認上訴人就被上訴人所有000地號土地，如附圖所示A部分（面積37.32平方公尺）之範圍內有通行權存在；㈡被上訴人不得為任何妨害上訴人通行前項土地之行為，均無理由，不應准許。原判決因而為上訴人敗訴之判決，經核並無不合。",
+          "highlightPage": 19,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TNDV-112-訴-585__p19__o3.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 3｜上訴人請求確認通行權及拆除地上物有無理由",
+      "relatedArgument": "論點三｜維持原審判決並駁回上訴及追加之訴"
+    },
+    {
+      "id": "TPSV-107-台上-1445",
+      "caseNumber": "最高法院 107 年度台上字第 1445 號",
+      "court": "最高法院",
+      "caseCategory": "民事裁定",
+      "primaryStance": "aligned",
+      "summary": "採納該裁定意旨，區分民法第779條第4項之形成之訴與請求確認特定處所通行權之確認之訴，確認本件應受當事人聲明之拘束。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈡",
+          "stance": "aligned",
+          "excerpt": "惟若主張有通行權之人或異議之人請求對特定之處所及方法確認其有無通過之權時，則非形成之訴，而為確認之訴，此際，法院即應受當事人聲明之拘束（最高法院107年度台上字第1445號民事裁定意旨參照）。",
+          "highlightPage": 8,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-107-台上-1445__p08__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 3｜請求確認特定 A 部分土地通行權之訴訟性質",
+      "relatedArgument": "論點一｜特定處所通行權請求屬確認之訴"
+    },
+    {
+      "id": "TPSV-105-台上-187",
+      "caseNumber": "最高法院 105 年度台上字第 187 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，闡明鄰地通行權目的不在解決土地建築問題，若鄰地已有通路且能通行汽車，不得以不符建築法規為由要求通行鄰地。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "aligned",
+          "excerpt": "其目的既不在解決土地之建築問題，自不能僅以建築法或建築技術上之規定為立論之基礎，並應限於必要程度，選擇鄰地損害最少之處所為之；故鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地（最高法院105年度台上字第187號、95年度台上字第2653號、83年度台上字第1606號民事判決意旨參照）。",
+          "highlightPage": 8,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-105-台上-187__p08__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜鄰地通行權之通常使用是否應納入建築法規寬度考量",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    },
+    {
+      "id": "TPSV-95-台上-2653",
+      "caseNumber": "最高法院 95 年度台上字第 2653 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "partial",
+      "summary": "依標準 B，本案僅擷取並援引該判決關於鄰地通行權不得僅以建築法規立論之部分見解（非全盤採納該判決所有結論），故歸類為部分支持。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "partial",
+          "excerpt": "其目的既不在解決土地之建築問題，自不能僅以建築法或建築技術上之規定為立論之基礎，並應限於必要程度，選擇鄰地損害最少之處所為之；故鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地（最高法院105年度台上字第187號、95年度台上字第2653號、83年度台上字第1606號民事判決意旨參照）。",
+          "highlightPage": 8,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-95-台上-2653__p08__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜鄰地通行權之通常使用是否應納入建築法規寬度考量",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    },
+    {
+      "id": "TPSV-83-台上-1606",
+      "caseNumber": "最高法院 83 年度台上字第 1606 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "與 105 年度台上字第 187 號等判決合併援引，採為鄰地通行權應限於必要程度且不得僅以建築技術規定立論之依據。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "aligned",
+          "excerpt": "其目的既不在解決土地之建築問題，自不能僅以建築法或建築技術上之規定為立論之基礎，並應限於必要程度，選擇鄰地損害最少之處所為之；故鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地（最高法院105年度台上字第187號、95年度台上字第2653號、83年度台上字第1606號民事判決意旨參照）。",
+          "highlightPage": 8,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-83-台上-1606__p08__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜鄰地通行權之通常使用是否應納入建築法規寬度考量",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    },
+    {
+      "id": "TPSV-109-台上-2488",
+      "caseNumber": "最高法院 109 年度台上字第 2488 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，指出鄰地通行權非在使袋地所有人得以最大利益使用土地，而應秉持周圍地損害最少原則綜合利益衡量。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "aligned",
+          "excerpt": "又按鄰地通行權之功能在解決與公路無適宜聯絡袋地之基本通行問題，非在當然使袋地所有人得以最大利益使用土地，法院適用上開規定，應秉持周圍地損害最少原則，斟酌袋地之位置、地勢、面積、用途、社會環境變化等因素，比較衡量袋地及周圍地所有人雙方之利益及損害，綜合判斷可供通行之處所及方法，始符袋地通行權之本旨（最高法院109年度台上字第2488號民事判決意旨參照）。",
+          "highlightPage": 8,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-109-台上-2488__p08-09__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 1｜系爭 3 筆土地是否屬與公路無適宜聯絡之袋地或準袋地",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    },
+    {
+      "id": "TPSV-109-台上-718",
+      "caseNumber": "最高法院 109 年度台上字第 718 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，重申「通常使用」係指一般人車得以進出聯絡至公路，不在解決建築設計施工編特定建築物之興建規劃問題。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "aligned",
+          "excerpt": "再按民法物權編規定鄰地通行權之功能，旨在解決與公路無適宜聯絡袋地之通行問題，其目的乃為調和土地之相鄰關係，使土地與公路有適宜之聯絡，得為通常之使用，而所謂通常使用，係指在通常之情形下，一般人車得以進出並聯絡至公路而言，並不在解決建築設計施工編第五章特定建築物之興建規劃或通行問題（最高法院109年度台上字第718號民事判決意旨參照）。",
+          "highlightPage": 9,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-109-台上-718__p09__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜鄰地通行權之通常使用是否應納入建築法規寬度考量",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    },
+    {
+      "id": "TPSV-111-台上-77",
+      "caseNumber": "最高法院 111 年度台上字第 77 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，認建築技術規則僅規範行政當事人及機關，周圍地所有人不受拘束，亦無犧牲自己重大財產權以實現袋地最大經濟利益之義務。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "aligned",
+          "excerpt": "復按建築技術規則等法規命令（如建築技術規則建築設計施工編第2條第1項規定），雖係法官於個案酌定開設道路通行方案時之重要參考，然僅為規範辦理該行政事項之當事人及受理之行政機關，周圍地所有人並非辦理該行政事項之當事人，尚不受拘束。且周圍地所有人並無犧牲自己重大財產權利益，以實現袋地所有人最大經濟利益之義務。申言之，法官仍應依個案之具體情況，為雙方利益與損害之權衡加以審酌，方屬適法（最高法院111年度台上字第77號、110年度台上字第2771號民事判決意旨參照）。",
+          "highlightPage": 9,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-111-台上-77__p09__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜建築技術規則對周圍地所有人是否具拘束力",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    },
+    {
+      "id": "TPSV-110-台上-2771",
+      "caseNumber": "最高法院 110 年度台上字第 2771 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "與 111 年度台上字第 77 號合併援引，採為個案衡平審酌袋地通行權雙方利益與損害之法理依據。",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 六、㈢",
+          "stance": "aligned",
+          "excerpt": "且周圍地所有人並無犧牲自己重大財產權利益，以實現袋地所有人最大經濟利益之義務。申言之，法官仍應依個案之具體情況，為雙方利益與損害之權衡加以審酌，方屬適法（最高法院111年度台上字第77號、110年度台上字第2771號民事判決意旨參照）。",
+          "highlightPage": 9,
+          "highlightImage": "/screenshots/TNHV-113-上-127-20260210-1/TPSV-110-台上-2771__p09__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null,
+      "relatedIssue": "爭點 2｜建築技術規則對周圍地所有人是否具拘束力",
+      "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地"
+    }
+  ]
+}

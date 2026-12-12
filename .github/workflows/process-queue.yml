@@ -1,0 +1,107 @@
+name: Process Pending Judgment Queue
+
+on:
+  schedule:
+    # Every 2 hours
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      jid:
+        description: "Optional single Judgment ID (e.g. TPHV,114,重上,286,20261103,1) to process immediately"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  process-queue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fast precheck GAS pending queue
+        id: precheck
+        env:
+          NEXT_PUBLIC_GAS_QUEUE_URL: ${{ vars.NEXT_PUBLIC_GAS_QUEUE_URL }}
+          MANUAL_JID: ${{ github.event.inputs.jid }}
+        run: |
+          if [ -n "$MANUAL_JID" ]; then
+            echo "Manual JID provided: $MANUAL_JID"
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$NEXT_PUBLIC_GAS_QUEUE_URL" ]; then
+            echo "NEXT_PUBLIC_GAS_QUEUE_URL not set. Skipping."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 - << 'PY'
+          import json, os, urllib.request
+          url = os.environ["NEXT_PUBLIC_GAS_QUEUE_URL"]
+          req = urllib.request.Request(url, headers={"User-Agent": "LexCite-Queue/1.0"})
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+          items = [x for x in (data.get("pendingItems") or []) if x.get("status") in ("pending", "waiting_archive")]
+          print(f"Pending/waiting items in GAS queue: {len(items)}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"should_run={'true' if items else 'false'}\n")
+          PY
+
+      - name: Checkout repository
+        if: steps.precheck.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        if: steps.precheck.outputs.should_run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install archive & Python dependencies
+        if: steps.precheck.outputs.should_run == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unar
+          pip install -r scripts/requirements.txt
+
+      - name: Process Google Drive pending queue (Phase 1 initial CitationGraph)
+        if: steps.precheck.outputs.should_run == 'true'
+        env:
+          NEXT_PUBLIC_GAS_QUEUE_URL: ${{ vars.NEXT_PUBLIC_GAS_QUEUE_URL }}
+          GAS_ADMIN_KEY: ${{ secrets.GAS_ADMIN_KEY }}
+          GDRIVE_OAUTH_JSON: ${{ secrets.GDRIVE_OAUTH_JSON }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          JUDICIAL_API_USER: ${{ secrets.JUDICIAL_API_USER }}
+          JUDICIAL_API_PASSWORD: ${{ secrets.JUDICIAL_API_PASSWORD }}
+          MANUAL_JID: ${{ github.event.inputs.jid }}
+        run: |
+          python3 scripts/process_gdrive_queue.py "$MANUAL_JID"
+
+      - name: Commit and push generated case data
+        if: steps.precheck.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/data/cases public/screenshots
+          if git diff --cached --quiet; then
+            echo "No new case changes to commit."
+          else
+            git commit -m "chore(queue): auto-generate initial CitationGraph from Google Drive archive"
+            git push
+            gh workflow run deploy.yml --repo "${{ github.repository }}"
+          fi
+
+      - name: Prune old workflow runs (keep latest 5 completed)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="process-queue.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
+          for id in $IDS; do
+            echo "Deleting old workflow run $id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done

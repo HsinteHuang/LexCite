@@ -1,0 +1,196 @@
+# LexCite
+
+台灣司法判決書引用脈絡與見解立場圖譜（純靜態網站平台，部署於 GitHub Pages）。
+
+---
+
+## 一、系統架構與資料來源規則
+
+1. **純靜態架構（SSG）**：採用 Next.js (`output: "export"`) + TypeScript + Tailwind CSS + `@xyflow/react`，無後端伺服器與資料庫，所有案件資料以 JSON 存放於 `src/data/cases/*.json`。
+2. **原始 PDF 不入 Repo**：司法院 PDF 僅於本機／工作環境暫存供 `PyMuPDF` 產圖使用，**不納入 Git 儲存庫**。
+3. **外部閱讀連結規範**：
+   * **線上閱讀**與 **PDF 閱讀**按鈕一律指向**司法院裁判書查詢系統**（`judgment.judicial.gov.tw`）。
+   * 若該裁判在司法院無提供電子 PDF 檔（`fjudPdfUrl: null`），介面**不顯示 PDF 按鈕**。
+4. **搜尋引擎阻擋**：全站設定 `<meta name="robots" content="noindex, nofollow">` 與 `public/robots.txt`（`Disallow: /`），防止搜尋引擎收錄。
+
+---
+
+## 二、入口網址驗證與 Google Drive 佇列機制
+
+1. **網址白名單驗證**（`src/components/CaseDirectory.tsx`）：
+   * 貼上網址時僅接受 `judgment.judicial.gov.tw/FJUD/data.aspx`（或 `/LAW_Mobile_FJUD/FJUD/data.aspx`）且具合法 `ty=JD`（或未指定）與有效 `id` 結構之連結；非司法院網址直接以錯誤訊息阻擋。
+2. **GAS + Google Drive 免登入佇列**（`gas/Code.gs`、`scripts/gdrive_queue.py`）：
+   * 設定 Repository Variable `NEXT_PUBLIC_GAS_QUEUE_URL` 後，訪客**免登入 GitHub** 即可於首頁一鍵送出未收錄判決至 Google Apps Script Web App，寫入 Google Drive 資料夾內的 `pending_queue.json`（若未設定則自動退回 GitHub Issues `pending` 佇列）。
+   * **安全防護**：GAS 端採 `LockService` 鎖定併發寫入，嚴格驗證司法院網址與 `JID` 格式、自動去重並限制待處理上限 200 筆；更新狀態（`mark_graphed` / `mark_waiting_archive` / `mark_done` / `mark_failed`）需通過 GAS 指令碼屬性 **`ADMIN_KEY`** 驗證。
+3. **首頁即時佇列面板**：
+   * 首頁「Google Drive 待解析佇列」可即時展開與重新整理，依序顯示 **`排隊中`（`pending`）**、**`待資料庫收錄`（`waiting_archive`，附註缺檔月份）** 與 **`初版已建圖（待補截圖）`（`graphed`，附案件直連）**。
+
+---
+
+## 三、判決書解析與立場分類規則
+
+1. **案號抽取與過濾**：
+   * 支援「`年度`」與舊判例「`年`」（如 `112年度台上字第1663號`、`40年台上字第86號`）。
+   * 自動展開頓號合併案號（如 `112年度台上字第1663、5249號` 拆分為兩筆）。
+   * 排除非法院裁判字號（檢察署 `偵字`、行政機關函文、卷宗頁碼）。
+2. **判決書結構路標**：
+   * **原審見解起訖**：`原審以` ～ `為其心證之所由得`（或 `為其判斷之基礎`）。
+   * **本院判斷分水嶺**：`本院的判斷` / `得心證之理由`；網頁上的 **「判決理由」** 區塊內容出處嚴格限定為 **`得心證之理由`**（刑事一審則對應實體認定理由）。
+   * **句型路標**：`按`（法理大前提起手式）、`經核`（審查結論）、`末查`（文末補充）。
+3. **三大立場分類準則**：
+   * **見解相符**（翡翠綠 `#10b981`）：法院純粹援引該判決意旨作為論據（如「意旨參照」），未對其提出反對、限縮或不同見解。
+   * **部分支持**（琥珀黃 `#f59e0b`）：法院對該判決提出其他限縮、區別或修正見解（或僅援引其中部分見解）。
+   * **原審見解**（天空藍 `#0ea5e9`）：出現於前審判決引述、原審區塊或審查維持／撤銷原判決之段落。
+4. **重複引用合併**：同一判決於本案出現多處時，階層圖合併為單一節點，點擊彈窗內依序列出第 1 處、第 2 處…引用原文與對應截圖。
+
+### 進階分析與擴充規則（實務邊界規範）
+1. **見解不符／區別不採**：當事人援引之裁判若經法院明確認定「與本件情形有別，自難比附援引」或「尚無足採」，未來可獨立區分為第 4 類（玫瑰紅），避免與「部分支持」混同。
+2. **一部維持、一部廢棄**：上訴審對同一份原審判決為「部分維持、部分廢棄」時，優先歸類為 **部分支持**，並於彈窗註明維持與廢棄範圍。
+3. **大法庭、憲法法庭與釋字識別**：案號解析需涵蓋 `台上大字`、`台抗大字`、`憲判字` 與 `釋字第 ○○ 號`，並依類別標註高度拘束力來源（釋字／憲判字導向憲法法庭官網）。
+4. **前審發回意旨區分**：更審判決所引用之本案前次「最高法院發回判決」，於規則中標註為具備拘束力之前審發回意旨。
+5. **非實體裁判排除清單**：除檢察署 `偵字`、行政函文、卷宗頁碼外，一併排除強制執行（`司執`）、調解（`調`）、單純訴願／行政處分字號，僅保留與實體爭點或法律見解相關之裁判、判例、大法庭與憲法解釋。
+
+---
+
+## 四、版面與視覺呈現規範
+
+1. **案件專頁區塊順序（圖譜優先）**：
+   * 基本資訊與 4 張統計卡 → 同色系 **各類別判決字號圖卡**（字號均附判決日期） → **三層階層圖譜** → **爭點／論點雙欄** → **判決理由**。
+2. **三層階層圖譜**（`src/components/CitationGraph.tsx`）：
+   * 由左至右展開：**第 0 層（本案判決） → 第 1 層（論點＋適用法條標籤） → 第 2 層（各論點引用之判決書）**，支援依立場篩選。
+3. **判決理由設計**（`src/app/cases/[slug]/page.tsx`）：
+   * 項目符號採用 **`§ 01`、`§ 02`… 實線外框透明底色徽章**＋左側垂直時間軸線，每段內嵌對應的重點截圖（支援點擊放大）。
+4. **引用內容彈出視窗**（`src/components/CitationModal.tsx`）：
+   * 顯示立場徽章、案號與判決日期、引用重點說明、**對應爭點**、**對應論點**、各處引用原文段落＋**判決書畫重點截圖**（支援 Lightbox 放大），底部固定顯示司法院線上閱讀（及有電子檔時顯示線上 PDF 閱讀）。
+
+---
+
+## 五、PyMuPDF 截圖劃記與編碼規則
+
+腳本位置：`scripts/highlight_pdf.py`
+
+1. **保存路徑與檔名編碼規則**：
+   * 目錄：`public/screenshots/<本案slug>/`
+   * 檔名：`<被引用判決ID或REASON-XX>__p<兩位數頁碼或跨頁起訖>__o<第幾處>.png`
+   * 範例：`TPSV-95-台上-2653__p08__o1.png`、`TPSV-109-台上-2488__p08-09__o1.png`、`REASON-04__p17-18__o1.png`
+2. **局部上下文裁切與跨頁拼接**：
+   * 以 `dpi=200` 裁切目標段落及其上下鄰近上下文。
+   * 跨頁段落以 `Pillow` 垂直無縫拼接為單張圖片。
+3. **視覺劃記規則**：
+   * **整段範圍**：左側實線邊條＋淡色半透明外框，顏色與分類圖卡一致（見解相符＝綠、部分支持＝黃、原審見解＝藍、判決理由＝靛藍）。
+   * **理由編號**：左側留白區以 **黑色虛線圓圈** 標註理由數字（`1`、`2`、`3`、`4`…）。
+   * **螢光筆**：半透明螢光筆僅標註**實際引用的法理內文**（不含括號與判決字號）。
+   * **引用字號底線**：所有引用的判決字號（包含同段出現的其他相關字號）一律以 **1.8pt 實線底線** 依各自所屬類別顏色標記。
+
+---
+
+## 六、雲端與自動化管線（GCP + GitHub Actions + clasp）
+
+1. **開放平臺月包同步至 Google Drive（GCP 台灣彰化機房 `asia-east1`）**：
+   * 因 `opendata.judicial.gov.tw` 阻擋海外雲端 IP，每月自動化同步由 **GCP Cloud Run Job（`lexcite-opendata-sync`，`asia-east1`）＋ Cloud Scheduler**（每月 20 日台灣時間 04:00）執行 `scripts/opendata_sync.py`（`Dockerfile` 部署）。
+   * 透過 GCP Secret Manager 管理 `OPENDATA_USER`、`OPENDATA_PWD` 與個人帳號 **OAuth 2.0 Refresh Token（`GDRIVE_OAUTH_JSON`）**，將 `.rar` 上傳至個人 Google One 空間（不存入 Repo）。
+   * `scripts/opendata_sync.py` 支援 `--list`（全庫容量估算）、`SYNC_LIMIT`（雲端批次補檔）與 `--download-dir <目錄>`（本機 Windows 斷點續傳批次下載，採 `.part` 暫存與失敗自動重試 3 次）。
+   * `.github/workflows/sync-opendata-gdrive.yml` 已移除排程，僅保留手動／台灣自架 Runner 備用。
+2. **兩段式待處理佇列建圖**（`.github/workflows/process-queue.yml`、`scripts/process_gdrive_queue.py`）：
+   * **第一階段（GitHub Actions 每 2 小時自動執行）**：最優先向 GAS 確認是否有 `pending` / `waiting_archive` 案件（無案件時約 3 秒結束）；有案件時依 `JID` 年月從 Google Drive 抓對應月份 `.rar`（以 `lsar` / `unar` 僅解出該筆 JSON），透過 `fetch_and_parse.py` 產出初版三層關聯圖推上網站並標記 `graphed`；若該月份 `.rar` 尚未收錄且無夜間 API 憑證，則標記為 `waiting_archive`（`待資料庫收錄`）並持續追蹤。
+   * 需設定 Variable `NEXT_PUBLIC_GAS_QUEUE_URL` 與 Secrets：`GAS_ADMIN_KEY`、`GDRIVE_SERVICE_ACCOUNT_JSON`（或 `GDRIVE_OAUTH_JSON`）、`GDRIVE_FOLDER_ID`（選用備援：`JUDICIAL_API_USER`、`JUDICIAL_API_PASSWORD`）。
+   * **第二階段（深度語意複核＋PyMuPDF 截圖）**：於工作環境以真實瀏覽器取得司法院電子 PDF 補齊畫重點截圖、依標準 B 精修立場與「得心證之理由」後結案為 `done`。
+3. **GAS 自動化部署**（`.github/workflows/deploy-gas.yml`）：
+   * 當 `gas/**` 有異動推上 `main` 時，透過 `@google/clasp` 自動 `push` 並原地更新同一個 Web App 部署（維持固定網址）。需設定 Secrets：`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
+4. **Actions 執行紀錄自動清理**：
+   * 全專案 4 條 workflows（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
+
+---
+
+## 七、本地開發與建置
+
+```bash
+npm install
+npm run dev    # 本地預覽
+npm run build  # 產出靜態檔案至 ./out
+```
+
+---
+
+## 八、本地判決資料每月檔案同步（Windows）
+
+若希望透過家用台灣網路直接下載司法院 OpenData 裁判書 `.rar` 至本機（或 Google Drive 電腦版掛載目錄 `G:\我的雲端硬碟\LexCite`），可使用 `scripts/opendata_sync.py`：
+
+1. **環境變數支援**：程式自動讀取 `OPENDATA_USER` / `OPENDATA_PWD`（若未設定則自動改讀 `judicialid` / `judicialpasswd`）。
+2. **歷史全庫批次下載（斷點續傳）**：
+   ```powershell
+   python scripts/opendata_sync.py --download-dir "G:\我的雲端硬碟\LexCite"
+   ```
+   * 採 `.part` 暫存寫入，完成後才更名為 `.rar`，並自動跳過已存在的檔案；單檔失敗自動重試 3 次。
+   * 若同步至 `G:\我的雲端硬碟\...`，建議下載期間先暫停 Google Drive 電腦版即時同步，待全部下載完成後再恢復，避免上傳 `.part` 暫存檔。
+3. **本地每月增量同步（只抓最新 1 個月）**：
+   ```powershell
+   $env:SYNC_LIMIT = "1"
+   python scripts/opendata_sync.py --download-dir "G:\我的雲端硬碟\LexCite"
+   ```
+   * 若搭配 Windows 工作排程器定期執行，亦可直接呼叫 `scripts/run_opendata_sync.bat`（搭配 `scripts/.env.sync` 設定，紀錄會寫入 `scripts/sync.log`）。
+
+---
+
+## 九、從零建置與金鑰設定總覽
+
+> [!IMPORTANT]
+> 所有帳號密碼、Token、JSON 憑證皆**嚴禁寫入程式碼或提交至 Git Repo**，請僅存放於下述各平台的 Secrets / 屬性設定中。
+
+### 1. 司法院資料開放平臺
+* **設定位置**：[司法院資料開放平臺](https://opendata.judicial.gov.tw/) 申請會員帳號。
+* **取得憑證**：`OPENDATA_USER`（帳號）、`OPENDATA_PWD`（密碼）。
+* **用途**：同時用於下載月包 `.rar` 及於台灣時間 `00:00～06:00` 呼叫司法院夜間單筆 API（`data.judicial.gov.tw/jdg/api/Auth`）。
+
+### 2. Google Drive 與 Google Apps Script (GAS)
+1. **Google Drive 資料夾**：於 Google Drive 建立 `LexCite` 資料夾，從網址列取得資料夾 ID（即 `GDRIVE_FOLDER_ID`）。
+2. **部署 GAS Web App**（[script.google.com](https://script.google.com/)）：
+   * 新建專案 → 貼入 `gas/Code.gs` →「部署 → 新增部署作業 → 網頁應用程式」（執行身分：**我**、誰可以存取：**所有人**）。
+   * 取得 **Web App URL**（`https://script.google.com/macros/s/.../exec`）與 **部署 ID**（`GAS_DEPLOYMENT_ID`）；至左側「專案設定」取得 **指令碼 ID**（`GAS_SCRIPT_ID`）。
+   * 於「專案設定 → 指令碼屬性」新增 **`ADMIN_KEY`**（自訂高強度密碼，供結案／更新佇列狀態驗證）。
+3. **取得 `clasp` 自動部署憑證**：
+   * 至 [script.google.com/home/usersettings](https://script.google.com/home/usersettings) 開啟 **Google Apps Script API**。
+   * 本機執行 `npx @google/clasp@2.4.2 login` 授權登入，複製 `~/.clasprc.json` 內容作為 `CLASP_RC_JSON`。
+
+### 3. Google Cloud Platform（GCP 台灣彰化機房 `asia-east1`）
+1. **專案與 API**：建立 GCP 專案並連結帳單，啟用 `run.googleapis.com`、`cloudbuild.googleapis.com`、`secretmanager.googleapis.com`、`cloudscheduler.googleapis.com`、`drive.googleapis.com`、`artifactregistry.googleapis.com`。
+2. **OAuth 2.0 個人授權（用於寫入個人 Google One 空間）**：
+   * 至「Google Auth platform → 目標對象」將發布狀態設為 **「正式環境 (In production)」**（避免 Refresh Token 7 天過期）。
+   * 至「API 和服務 → 憑證 → 建立憑證 → OAuth 2.0 用戶端 ID」（類型選 **電腦版應用程式**），取得 Client ID / Secret。
+   * 執行 `python3 scripts/opendata_sync.py --auth` 依提示完成授權並產生 `GDRIVE_OAUTH_JSON`。
+   * *(選用：若需 Service Account 唯讀 `.rar`，可於「IAM 與管理 → 服務帳戶」建立並下載 JSON，並將該服務帳戶信箱加入 Google Drive 資料夾共用者。)*
+3. **Secret Manager 與 IAM 權限**：
+   * 於 Secret Manager 建立 5 組 Secret：`OPENDATA_USER`、`OPENDATA_PWD`、`GDRIVE_OAUTH_JSON`、`GAS_ADMIN_KEY`、`GH_PUSH_TOKEN`。
+   * 至專案 IAM 賦予 Cloud Run 預設服務帳戶（`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`）**`roles/secretmanager.secretAccessor`** 角色。
+4. **部署 Cloud Run Jobs 與排程**（皆於 `asia-east1`）：
+   * `lexcite-opendata-sync`（預設 `CMD`）：搭配 `Cloud Scheduler`（`0 4 20 * *`，`Asia/Taipei`）每月 20 日 04:00 同步 OpenData 月包。
+   * `lexcite-night-queue`（`--command python3 --args cloudrun_queue.py`）：搭配 `Cloud Scheduler`（`0 2 * * *`，`Asia/Taipei`）每日凌晨 02:00 處理新判決與截圖並推回 GitHub。
+
+   > [!TIP]
+   > **免費額度與費用控管提醒**：
+   > * 每次 `gcloud run jobs deploy --source .` 都會在 Artifact Registry 留下舊版映像檔，建議更新部署後於 Cloud Shell 檢查並刪除沒有 `latest` 標籤的舊 digest，將總儲存空間維持在每月 **0.5 GB 免費額度內**：
+   >   ```bash
+   >   gcloud artifacts docker images list asia-east1-docker.pkg.dev/lexcite/cloud-run-source-deploy --include-tags
+   >   ```
+   > * **預算與上限設定**：於 GCP Console「費用控管 → 預算和上限」建立資源群組（專案選 `lexcite`），服務單選 **`Cloud Run`（`run.googleapis.com`）** 即可設定控管上限；另可於 `https://console.cloud.google.com/billing/budgets` 設定整專案（含儲存／網路）之每月預算 Email 快訊（例如 NT\$100）。
+
+### 4. GitHub 儲存庫設定（`Settings`）
+1. **GitHub Pages**：`Settings → Pages → Source` 選 **GitHub Actions**。
+2. **Fine-grained PAT（`GH_PUSH_TOKEN`）**：於個人 GitHub `Developer settings → Fine-grained tokens` 建立僅授權 `HsinteHuang/LexCite` 之 **`Contents: Read and write`** Token，存入 GCP Secret Manager。
+3. **Actions Variables / Secrets**（`Settings → Secrets and variables → Actions`）：
+   * **Variable**：`NEXT_PUBLIC_GAS_QUEUE_URL`（GAS Web App 網址）。
+   * **Secrets**：`GAS_ADMIN_KEY`、`GDRIVE_FOLDER_ID`、`GDRIVE_SERVICE_ACCOUNT_JSON`（或 `GDRIVE_OAUTH_JSON`）、`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
+
+### 5. 金鑰與設定對照總表
+
+| 名稱 | 產生來源 | 存放位置 | 用途 |
+| :--- | :--- | :--- | :--- |
+| `OPENDATA_USER` / `OPENDATA_PWD` | 司法院資料開放平臺 | GCP Secret Manager / 本機環境變數 (`judicialid` / `judicialpasswd`) | OpenData `.rar` 同步與夜間 `/JDoc` API |
+| `GDRIVE_FOLDER_ID` | Google Drive 資料夾網址 | GCP Env / GitHub Secrets | 指定雲端儲存與佇列資料夾 |
+| `GDRIVE_OAUTH_JSON` | GCP OAuth 用戶端 + `--auth` | GCP Secret Manager（可選存 GitHub Secrets） | 以個人 Google One 配額讀寫 Drive |
+| `GDRIVE_SERVICE_ACCOUNT_JSON` | GCP 服務帳戶金鑰 | GitHub Secrets | GitHub Actions 讀取 Google Drive `.rar` |
+| `NEXT_PUBLIC_GAS_QUEUE_URL` | GAS Web App 部署 | GitHub Variables / GCP Env | 前端與背景讀寫佇列入口網址 |
+| `ADMIN_KEY` / `GAS_ADMIN_KEY` | 自訂高強度密碼 | GAS 指令碼屬性 / GitHub Secrets / GCP Secret Manager | 保護 `mark_graphed` / `mark_done` 等狀態更新 |
+| `CLASP_RC_JSON` | `clasp login` (`~/.clasprc.json`) | GitHub Secrets | GitHub Actions 自動部署 GAS |
+| `GAS_SCRIPT_ID` / `GAS_DEPLOYMENT_ID` | GAS 專案設定與部署管理 | GitHub Secrets | 固定更新同一個 GAS Web App |
+| `GH_PUSH_TOKEN` | GitHub Fine-grained PAT | GCP Secret Manager | GCP 台灣機房推回 JSON 與截圖至 `main` |

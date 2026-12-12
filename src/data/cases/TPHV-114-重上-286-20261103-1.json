@@ -1,0 +1,215 @@
+{
+  "slug": "TPHV-114-重上-286-20261103-1",
+  "fjudId": "TPHV,114,重上,286,20261103,1",
+  "title": "臺灣高等法院 114 年度重上字第 286 號民事判決",
+  "court": "臺灣高等法院",
+  "caseNumber": "114 年度重上字第 286 號",
+  "caseType": "民事",
+  "cause": "塗銷抵押權登記等",
+  "judgmentDate": "2026-11-03",
+  "rocDate": "民國 115 年 11 月 03 日",
+  "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV%2c114%2c%e9%87%8d%e4%b8%8a%2c286%2c20261103%2c1",
+  "fjudPdfUrl": "https://judgment.judicial.gov.tw/FILES/TPHV/114%2c%e9%87%8d%e4%b8%8a%2c286%2c20261103%2c1.pdf",
+  "overview": "本案係投資詐騙被害人訴請撤銷借貸、抵押權設定與預告登記並返還本票之民事第二審判決。臺灣高等法院認定出借人葉冠興（兼代理奚羽宏）於簽約及銀行陪同提款過程中，依客觀狀況與經驗法則明知或至少可得而知上訴人係遭第三人詐騙集團詐欺，遂廢棄桃園地院原判決，准予撤銷意思表示並命塗銷抵押權及預告登記、返還 400 萬元本票。",
+  "issues": [
+    "上訴人與被上訴人間是否已成立系爭消費借貸、抵押權設定及預告登記契約？",
+    "上訴人係遭第三人（詐騙集團）詐欺而為意思表示，相對人葉冠興（兼代理奚羽宏）是否明知或可得而知，而得依民法第 92 條第 1 項及第 105 條撤銷？",
+    "意思表示撤銷後，上訴人請求確認抵押債權及本票債權不存在、塗銷抵押權與預告登記並返還本票，有無理由？"
+  ],
+  "arguments": [
+    {
+      "label": "論點一｜借貸與抵押契約意思表示合致成立（四、㈠）",
+      "content": "兩造已就借款金額、期限、利率及抵押標的等必要之點意思表示合致並完成匯款與登記，消費借貸及抵押權契約已合法成立。",
+      "statutes": [
+        "民法第153條"
+      ]
+    },
+    {
+      "label": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
+      "content": "依最高法院 113 年度台簡上字第 22 號判決意旨及多件刑事判決認定之詐欺事實，葉冠興於放款當日急索三個月利息、目睹銀行報警仍協助提款並受仲介要求隱匿聯絡方式，依民法第 105 條就代理人決之，兩位被上訴人均屬明知或可得而知。",
+      "statutes": [
+        "民法第92條第1項",
+        "民法第105條"
+      ]
+    },
+    {
+      "label": "論點三｜撤銷後自始無效，廢棄原判決並返還本票（四、㈢～㈤、五）",
+      "content": "意思表示經撤銷視為自始無效，原審為上訴人敗訴之判決自有未洽，應予廢棄改判，塗銷系爭抵押權與預告登記並依不當得利返還 400 萬元本票。",
+      "statutes": [
+        "民法第114條第1項",
+        "民法第767條第1項",
+        "民法第179條",
+        "土地法第79條之1"
+      ]
+    }
+  ],
+  "reasoning": [
+    {
+      "section": "本院之判斷（四、㈠）｜消費借貸及抵押設定意思表示合致成立",
+      "summary": "依民法第 153 條及簽約當日錄音譯文，上訴人知悉須設定抵押、簽立借據與本票並已收受 400 萬元匯款，兩造就借貸與抵押契約之必要之點意思表示合致，契約已成立。",
+      "highlightPage": 4,
+      "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/REASON-01__p04-05__o1.png"
+    },
+    {
+      "section": "本院之判斷（四、㈡、1～3）｜第三人詐欺與相對人明知或可得而知之認定",
+      "summary": "援引最高法院 113 年度台簡上字第 22 號判決意旨，以間接及情況證據審查主觀要件，並參酌另案刑事判決認定林沛渝、呂瑋晉等與詐騙集團共謀；復依葉冠興當日急索利息及陪同至兩家銀行提款遇警關懷之客觀情狀，依民法第 105 條認定葉冠興與奚羽宏均明知或可得而知上訴人受詐欺。",
+      "highlightPage": 5,
+      "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TPSV-113-台簡上-22__p05__o1.png"
+    },
+    {
+      "section": "本院之判斷（四、㈢～㈤）｜撤銷後塗銷登記與返還本票",
+      "summary": "依民法第 114 條第 1 項、第 767 條第 1 項中段及第 179 條，借貸與擔保契約經撤銷後自始無效，抵押權與預告登記失所附麗且妨害所有權應予塗銷，被上訴人受領本票亦無法律上原因應予返還。",
+      "highlightPage": 12,
+      "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/REASON-03__p12__o1.png"
+    }
+  ],
+  "stats": {
+    "totalCitations": 6,
+    "alignedCount": 5,
+    "partialCount": 0,
+    "indirectLowerCount": 1
+  },
+  "citations": [
+    {
+      "id": "TYDV-113-重訴-164",
+      "caseNumber": "臺灣桃園地方法院 113 年度重訴字第 164 號",
+      "rocDate": "民國 113 年 11 月 15 日",
+      "court": "臺灣桃園地方法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "indirect_lower",
+      "summary": "本案第一審原審判決。原審判決上訴人敗訴，經本院審理後認原判決自有未洽，廢棄改判並准予上訴人追加之訴。",
+      "relatedIssue": "爭點 3｜上訴人請求確認債權不存在及塗銷登記有無理由",
+      "relatedArgument": "論點三｜撤銷後自始無效，廢棄原判決並返還本票（四、㈢～㈤、五）",
+      "occurrences": [
+        {
+          "section": "訴訟緣由（首段）",
+          "stance": "indirect_lower",
+          "excerpt": "上列當事人間請求塗銷抵押權登記等事件，上訴人對於中華民國113年11月15日臺灣桃園地方法院113年度重訴字第164號第一審判決提起上訴，並為訴之追加，本院於115年10月13日言詞辯論終結，判決如下：",
+          "highlightPage": 1,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDV-113-重訴-164__p01__o1.png"
+        },
+        {
+          "section": "貳、實體部分 一、（原審敗訴）",
+          "stance": "indirect_lower",
+          "excerpt": "（原審判決為上訴人敗訴之判決，上訴人不服，提起上訴）",
+          "highlightPage": 3,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDV-113-重訴-164__p03__o2.png"
+        },
+        {
+          "section": "貳、實體部分 五、（廢棄改判）",
+          "stance": "indirect_lower",
+          "excerpt": "原審為上訴人敗訴之判決，自有未洽。上訴意旨指摘原判決不當，求予廢棄改判，為有理由，應由本院廢棄改判如主文第二至四項所示。",
+          "highlightPage": 13,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDV-113-重訴-164__p13__o3.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null
+    },
+    {
+      "id": "TPSV-113-台簡上-22",
+      "caseNumber": "最高法院 113 年度台簡上字第 22 號",
+      "court": "最高法院",
+      "caseCategory": "民事判決",
+      "primaryStance": "aligned",
+      "summary": "採納該判決意旨，闡明民法第 92 條第 1 項「明知或可得而知」屬內在心理狀態，於欠缺直接證據時，得由外在表徵及客觀狀況綜合間接或情況證據依經驗及論理法則判斷。",
+      "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
+      "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 四、本院之判斷 ㈡",
+          "stance": "aligned",
+          "excerpt": "除該相對人本人之陳述外，法院於欠缺直接證據之情形，得由其外在表徵及行為時客觀狀況，綜合各種間接或情況證據，本諸社會常情及人性觀點，依據經驗法則及論理法則，予以審酌判斷（最高法院113年度台簡上字第22號判決意旨參照）。",
+          "highlightPage": 5,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TPSV-113-台簡上-22__p05__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null
+    },
+    {
+      "id": "TYDM-114-審金訴-1411",
+      "caseNumber": "臺灣桃園地方法院 114 年度審金訴字第 1411 號",
+      "court": "臺灣桃園地方法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "採信該刑事判決認定之事實，確認訴外人李○穎、郭俊谷佯為達正公司員工向上訴人收取 312 萬元及 125 萬元並交付偽造憑證，犯三人以上共同詐欺取財及洗錢罪。",
+      "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
+      "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 四、本院之判斷 ㈡、1",
+          "stance": "aligned",
+          "excerpt": "經李○穎、郭俊谷於原法院114年度審金訴字第1411號刑事案件審理中坦認犯三人以上共同犯詐欺取財罪、一般洗錢罪犯行，並經原法院114年度審金訴字第1411號及本院115年度上訴字第514號刑事判決在案",
+          "highlightPage": 6,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDM-114-審金訴-1411__p06__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null
+    },
+    {
+      "id": "TPHM-115-上訴-514",
+      "caseNumber": "臺灣高等法院 115 年度上訴字第 514 號",
+      "court": "臺灣高等法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "與原法院 114 年度審金訴字第 1411 號併列援引，確認向本案上訴人取款之詐欺集團成員業經刑事二審判決論罪在案。",
+      "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
+      "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 四、本院之判斷 ㈡、1",
+          "stance": "aligned",
+          "excerpt": "經李○穎、郭俊谷於原法院114年度審金訴字第1411號刑事案件審理中坦認犯三人以上共同犯詐欺取財罪、一般洗錢罪犯行，並經原法院114年度審金訴字第1411號及本院115年度上訴字第514號刑事判決在案",
+          "highlightPage": 6,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TPHM-115-上訴-514__p06__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null
+    },
+    {
+      "id": "TYDM-114-審簡-68",
+      "caseNumber": "臺灣桃園地方法院 114 年度審簡字第 68 號",
+      "court": "臺灣桃園地方法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "採信該刑事判決認定之事實，確認「舒竹君」所用門號係訴外人車○寶以 300 元代價提供詐欺集團使用並構成幫助詐欺取財罪。",
+      "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
+      "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 四、本院之判斷 ㈡、1",
+          "stance": "aligned",
+          "excerpt": "亦經車○寶於原法院114年度審簡字第68號刑事案件審理中供承在卷，並經該刑事判決認車○寶犯幫助犯詐欺取財罪在案",
+          "highlightPage": 6,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDM-114-審簡-68__p06__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null
+    },
+    {
+      "id": "ULDM-113-訴-564",
+      "caseNumber": "臺灣雲林地方法院 113 年度訴字第 564 號",
+      "court": "臺灣雲林地方法院",
+      "caseCategory": "刑事判決",
+      "primaryStance": "aligned",
+      "summary": "採信該另案刑事判決所載事實，證明林沛渝與呂瑋晉早於 112 年 11 月 9 日即曾共同承作另名詐欺被害人康○娥土地抵押貸款案件，足證二人證稱互不相識均非屬實。",
+      "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
+      "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
+      "occurrences": [
+        {
+          "section": "貳、實體部分 四、本院之判斷 ㈡、2、⑶",
+          "stance": "aligned",
+          "excerpt": "佐以另案被害人即訴外人康○娥於112年11月間同樣遭以LINE群組假投資之詐騙手法……詐騙集團成員遂介紹康○娥向通訊軟體LINE暱稱「鄒文逸」、「銀行融資-林承羲專員（林沛渝）」及金主「瑋」等人貸款80萬元……有臺灣雲林地方法院113年度訴字第564號刑事判決可參",
+          "highlightPage": 9,
+          "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/ULDM-113-訴-564__p09__o1.png"
+        }
+      ],
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudPdfUrl": null
+    }
+  ]
+}
