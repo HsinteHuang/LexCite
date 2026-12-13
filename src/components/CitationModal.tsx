@@ -140,7 +140,7 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
               {citation.missingClauses && citation.missingClauses.length > 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900 space-y-1">
                   <div className="font-semibold text-amber-800">
-                    被引用裁判原文未見之分句：
+                    {citation.factSupport ? "未核對相符的事實要素：" : "被引用裁判原文未見之分句："}
                   </div>
                   <ul className="list-disc pl-4 space-y-0.5">
                     {citation.missingClauses.map((clause, i) => (
@@ -151,7 +151,9 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
               )}
               {citation.omittedText && (
                 <div className="text-xs text-slate-600">
-                  <span className="font-semibold text-slate-700">引用方省略內容：</span>
+                  <span className="font-semibold text-slate-700">
+                    {citation.factSupport ? "核對備註：" : "引用方省略內容："}
+                  </span>
                   {citation.omittedText}
                 </div>
               )}

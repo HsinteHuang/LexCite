@@ -283,7 +283,9 @@ class TestVerifyCitations(unittest.TestCase):
         self.assertEqual(res_1411.citation_type, "fact")
         self.assertIsNone(res_1411.fidelity)
         self.assertIsNone(res_1411.attribution)
-        self.assertIn(res_1411.fact_support, ("supported", "partial"))
+        self.assertEqual(res_1411.fact_support, "partial")
+        self.assertEqual(res_1411.missing_clauses, ["一般洗錢罪"])
+        self.assertEqual(res_1411.omitted_text, "被引裁判以代號呈現，姓名未核對")
         self.assertNotEqual(res_1411.primary_stance, "not_found")
 
         # 0-3 fact (2): TPHV-114-重上-117 -> TPHV-111-上-316
@@ -294,9 +296,10 @@ class TestVerifyCitations(unittest.TestCase):
         )
         res_316 = verify_citation(p_316, "TPHV-111-上-316", cited_fulltext=ft_316, paragraph=p_316)
         self.assertEqual(res_316.citation_type, "fact")
-        self.assertEqual(res_316.fact_support, "partial")
-        self.assertEqual(res_316.missing_clauses, ["唐○雄"])
-        self.assertEqual(res_316.primary_stance, "partial")
+        self.assertEqual(res_316.fact_support, "supported")
+        self.assertEqual(res_316.missing_clauses, [])
+        self.assertEqual(res_316.omitted_text, "被引裁判以代號呈現，姓名未核對")
+        self.assertEqual(res_316.primary_stance, "aligned")
 
         # 0-4 record
         p_rec = "調閱臺灣臺北地方法院110年度訴字第100號卷宗，認該事件筆錄、判決書足資佐證。"
@@ -403,6 +406,73 @@ class FactOutcomeTests(unittest.TestCase):
         text = "主文上訴駁回。理由二、上訴意旨略以犯傷害罪。三、新舊法比較：本案被告所犯一般洗錢罪。"
         self.assertEqual(stepF_verify_fact_support("一般洗錢罪", text)[0], "supported")
         self.assertEqual(stepF_verify_fact_support("傷害罪", text)[0], "not_supported")
+
+
+class FactConflictAndIdentityTests(unittest.TestCase):
+    note = "被引裁判以代號呈現，姓名未核對"
+
+    def test_offence_mismatch_overrides_name_and_conviction(self):
+        for charge, other in (("凌虐兒童致死", "傷害"), ("過失致死", "竊盜"),
+                              ("恐嚇取財", "強制"), ("傷害", "凌虐致人於死")):
+            with self.subTest(charge=charge):
+                quote = f"劉○萱犯{charge}罪，經判決有罪"
+                text = f"主文劉○萱犯{other}罪，處有期徒刑一年。理由經查另案犯{charge}罪。"
+                self.assertEqual(stepF_verify_fact_support(quote, text)[0], "not_supported")
+
+    def test_offences_scoped_to_person_and_multiple_counts(self):
+        quote = "李○穎犯竊盜罪"
+        order = "主文李○穎犯傷害罪。郭○谷犯竊盜罪。"
+        self.assertEqual(stepF_verify_fact_support(quote, order)[0], "not_supported")
+        self.assertEqual(stepF_verify_fact_support(quote, order.replace("郭○谷", "李○穎"))[0],
+                         "supported")
+
+    def test_reversal_before_named_disposition(self):
+        for quote in ("判決駁回劉○萱上訴", "經本院判決上訴駁回"):
+            for phrase in ("原判決撤銷", "原判決全部撤銷", "原判決廢棄"):
+                with self.subTest(quote=quote, phrase=phrase):
+                    result = verify_citation(quote, "X", cited_fulltext=f"主文{phrase}。劉○萱無罪。")
+                    self.assertEqual(result.fact_support, "not_supported")
+                    self.assertEqual(result.source_location, "主文")
+
+    def test_partial_reversal_not_total(self):
+        for phrase in ("原判決關於刑之部分撤銷", "原判決一部撤銷。其餘上訴駁回"):
+            text = f"主文{phrase}。劉○萱處有期徒刑一年。"
+            self.assertEqual(stepF_verify_fact_support("判決駁回劉○萱上訴", text)[0], "partial")
+
+    def test_codes_are_not_a_name_mapping(self):
+        for header in ("被告李○穎郭○谷", "被告郭○谷李○穎", ""):
+            result = stepF_verify_fact_support("李○穎犯竊盜罪", header + "主文甲○○犯竊盜罪。")
+            self.assertEqual(result[:3], ("supported", [], self.note))
+        self.assertEqual(stepF_verify_fact_support("李○穎", "主文甲○○無罪。")[:3],
+                         ("unverified", [], self.note))
+
+    def test_codes_preserve_other_missing_elements_and_notes(self):
+        quote = "經判決確定，李○穎應給付300元"
+        text = "主文甲○○應給付200元。"
+        status, missing, note, _ = stepF_verify_fact_support(quote, text)
+        self.assertEqual((status, missing), ("partial", ["300元"]))
+        self.assertIn(self.note, note)
+        self.assertIn("確定與否未查證", note)
+        self.assertEqual(stepF_verify_fact_support("李○穎犯竊盜罪", "主文甲○○無罪。")[0],
+                         "not_supported")
+
+    def test_unrelated_real_names_and_header_codes_do_not_excuse_mismatch(self):
+        text = "被告甲○○ 主文郭○谷犯竊盜罪。"
+        self.assertEqual(stepF_verify_fact_support("李○穎犯竊盜罪", text)[:3],
+                         ("partial", ["李○穎"], None))
+        self.assertEqual(stepF_verify_fact_support("郭○谷犯竊盜罪", text)[:3],
+                         ("supported", [], None))
+
+    def test_anonymised_witness_does_not_replace_a_named_defendant(self):
+        text = "主文郭○谷犯竊盜罪。理由經查，證人甲○○證述。"
+        self.assertEqual(stepF_verify_fact_support("李○穎犯竊盜罪", text)[:3],
+                         ("partial", ["李○穎"], None))
+
+    def test_coded_conflict_keeps_precedence_and_warning(self):
+        status, missing, note, _ = stepF_verify_fact_support("李○穎犯傷害罪", "主文甲○○犯過失傷害罪。")
+        self.assertEqual((status, missing), ("not_supported", []))
+        self.assertIn(self.note, note)
+        self.assertIn("主文結果與引文相反", note)
 
 
 if __name__ == "__main__":
