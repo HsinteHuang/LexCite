@@ -685,6 +685,88 @@ def upload_local_dir(local_dir: pathlib.Path, folder_id: str) -> int:
     return 0
 
 
+def diff_local_vs_drive(local_dir: pathlib.Path, folder_id: str) -> int:
+    """Read-only byte-level diff between local archive folder and remote Google Drive folder."""
+    from googleapiclient.discovery import build
+
+    if not local_dir.exists() or not local_dir.is_dir():
+        raise RuntimeError(f"Directory does not exist: {local_dir}")
+
+    creds = get_gdrive_credentials()
+    service = build("drive", "v3", credentials=creds, cache_discovery=False)
+
+    print("Listing remote files in Google Drive folder (read-only)...")
+    drive_all = list_drive_existing_files(folder_id, service=service)
+    drive_archives = {k: v for k, v in drive_all.items() if k.lower().endswith(ARCHIVE_EXTS)}
+
+    local_archives = {
+        p.name: p.stat().st_size
+        for p in local_dir.iterdir()
+        if p.is_file() and p.name.lower().endswith(ARCHIVE_EXTS)
+    }
+
+    matched = []
+    size_mismatch = []
+    local_only = []
+    drive_only = []
+
+    for name, lsz in sorted(local_archives.items()):
+        if name not in drive_archives:
+            local_only.append((name, lsz))
+        else:
+            dsz = int(drive_archives[name].get("size") or 0)
+            if dsz > 0 and dsz != lsz:
+                size_mismatch.append((name, lsz, dsz))
+            else:
+                matched.append((name, lsz))
+
+    for name, info in sorted(drive_archives.items()):
+        if name not in local_archives:
+            drive_only.append((name, int(info.get("size") or 0)))
+
+    local_total = sum(local_archives.values())
+    drive_total = sum(int(v.get("size") or 0) for v in drive_archives.values())
+    pending_bytes = sum(sz for _, sz in local_only)
+    matched_bytes = sum(sz for _, sz in matched)
+    pct_files = (len(matched) / len(local_archives) * 100.0) if local_archives else 100.0
+    pct_bytes = (matched_bytes / local_total * 100.0) if local_total else 100.0
+
+    print("\n============= LOCAL vs GOOGLE DRIVE DIFF =============")
+    print(f"Local folder        : {local_dir.resolve()}")
+    print(f"Local archives      : {len(local_archives)} files ({local_total / (1024 ** 3):.2f} GB)")
+    print(f"Google Drive        : {len(drive_archives)} files ({drive_total / (1024 ** 3):.2f} GB)")
+    print(f"Sync progress       : {pct_files:.1f}% files | {pct_bytes:.1f}% bytes")
+    print(f"  [OK] Exact match  : {len(matched)} files ({matched_bytes / (1024 ** 3):.2f} GB)")
+    print(f"  [>] Local only    : {len(local_only)} files ({pending_bytes / (1024 ** 3):.2f} GB pending upload)")
+    print(f"  [<] Drive only    : {len(drive_only)} files")
+    print(f"  [!] Size mismatch : {len(size_mismatch)} files")
+
+    if size_mismatch:
+        print("\n--- Size Mismatch (incomplete / different version) ---")
+        for name, lsz, dsz in size_mismatch:
+            print(f"  - {name} | local={lsz:,} B vs drive={dsz:,} B")
+
+    if local_only:
+        print(f"\n--- Local Only (not yet in Google Drive, showing up to 30 of {len(local_only)}) ---")
+        for name, sz in local_only[:30]:
+            print(f"  - {name} ({sz / (1024 * 1024):.1f} MB)")
+        if len(local_only) > 30:
+            print(f"  ... and {len(local_only) - 30} more")
+
+    if drive_only:
+        print(f"\n--- Drive Only (not in local folder, showing up to 30 of {len(drive_only)}) ---")
+        for name, sz in drive_only[:30]:
+            print(f"  - {name} ({sz / (1024 * 1024):.1f} MB)")
+        if len(drive_only) > 30:
+            print(f"  ... and {len(drive_only) - 30} more")
+
+    if not local_only and not drive_only and not size_mismatch:
+        print("\nRESULT: 100% IN SYNC! Local and Google Drive archives match completely.")
+        return 0
+    print("\nRESULT: NOT YET FULLY SYNCED.")
+    return 1
+
+
 def print_inventory(token: str, filesets: list[dict], folder_id: str):
     from concurrent.futures import ThreadPoolExecutor
 
@@ -733,6 +815,7 @@ def main():
     download_dir_raw = os.environ.get("DOWNLOAD_DIR", "").strip()
     verify_dir_raw = ""
     upload_dir_raw = ""
+    diff_drive_raw = ""
     target_fs_id = ""
 
     i = 0
@@ -755,11 +838,24 @@ def main():
             i += 1
         elif a.startswith("--upload-dir="):
             upload_dir_raw = a.split("=", 1)[1].strip()
+        elif a == "--diff-drive" and i + 1 < len(args):
+            diff_drive_raw = args[i + 1].strip()
+            i += 1
+        elif a.startswith("--diff-drive="):
+            diff_drive_raw = a.split("=", 1)[1].strip()
         elif a and not a.startswith("-"):
             target_fs_id = a
         i += 1
 
     folder_id = os.environ.get("GDRIVE_FOLDER_ID", "").strip()
+
+    if diff_drive_raw:
+        if not folder_id:
+            raise RuntimeError("Missing GDRIVE_FOLDER_ID environment variable for --diff-drive.")
+        rc = diff_local_vs_drive(pathlib.Path(diff_drive_raw).expanduser(), folder_id)
+        if rc != 0:
+            sys.exit(rc)
+        return
 
     if upload_dir_raw:
         if not folder_id:

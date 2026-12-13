@@ -139,6 +139,11 @@ npm run build  # 產出靜態檔案至 ./out
    python scripts/opendata_sync.py --upload-dir "G:\我的雲端硬碟\LexCite"
    ```
    * 需設定 `GDRIVE_FOLDER_ID` 與 `GDRIVE_OAUTH_JSON`（或 `GDRIVE_OAUTH_FILE`），不需司法院帳密；會自動跳過雲端已存在檔案，僅將缺漏的 `.rar` 以 8 MB 分塊續傳補上並顯示上傳進度。
+6. **唯讀比對本機資料夾與遠端 Google Drive 同步差異**（2 秒檢查，不改動任何檔案）：
+   ```powershell
+   python scripts/opendata_sync.py --diff-drive "G:\我的雲端硬碟\LexCite"
+   ```
+   * 需設定 `GDRIVE_FOLDER_ID` 與 Google 憑證（`GDRIVE_OAUTH_FILE` / `GDRIVE_OAUTH_JSON` / `GDRIVE_SERVICE_ACCOUNT_FILE`），不需司法院帳密；會顯示同步完成百分比、已相符／待上傳／大小不符明細。
 
 ---
 

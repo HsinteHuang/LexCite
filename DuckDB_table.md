@@ -182,3 +182,22 @@ top_cited = duckdb.sql("""
 """).df()
 print(top_cited)
 ```
+
+---
+
+## 八、DuckDB + Parquet 上線執行順序與 `.rar` 退場條件
+
+若未來決定將全庫資料轉入 **DuckDB + Parquet** 並取代原始 `.rar`，務必遵循以下 **三階段上線順序** 與 **三項刪檔前提**，確保資料零遺失、既有排程不斷線：
+
+### 1. 刪除原始 `.rar` 前的 3 個必備前提
+1. **必須完整保留 `JFULL` 全文（無損轉存）**：只有把原始 8 欄（含完整 `JFULL` 與 `JPDF`）無損寫入 `judgments_fulltext/<year>.parquet`，並核對總筆數與 `.rar` 100% 相等，才可取代 `.rar`；若只轉出不含全文的計量表，**嚴禁刪除 `.rar`**。
+2. **既有自動化腳本先完成切換**：`scripts/process_gdrive_queue.py` 需先從「下載 `.rar` + `unar` 解壓」改為「由 DuckDB 讀取 Parquet 擷取單筆 JSON」；`scripts/opendata_sync.py` 需改用 `synced_rar_manifest.json` 追蹤已同步月份，達成「抓新 `.rar` → 轉寫 Parquet → 刪除暫存 `.rar`」。
+3. **保留司法院 15 日重打包追蹤**：在 `manifest.json` 記錄各月份最新已入庫的 `Update` 檔名，偵測到司法院重打包舊月份時自動重轉該年度 Parquet 覆蓋。
+
+### 2. 建議三階段上線順序
+
+| 階段 | 執行內容 | 驗收指標 |
+| :--- | :--- | :--- |
+| **階段一：轉檔驗證期** | 1. 保留 Google Drive 既有 369 檔 `.rar`（`52.43 GB`）不動。<br>2. 執行轉換腳本產出 4 張年度 Parquet（`judgments`、`citation_edges`、`statute_mentions`、`judgments_fulltext`）。 | 核對各年份與全庫總筆數 100% 一致，並抽樣驗證 `JFULL` 全文與引用抽取結果無誤。 |
+| **階段二：管線切換期** | 1. 改寫 `scripts/process_gdrive_queue.py` 改由 DuckDB 讀 Parquet 取單筆判決。<br>2. 更新每月同步流程為「下載新月包 → 增量更新 Parquet 與 `jid_index` → 刪暫存 `.rar`」。 | 以 GitHub Actions 與 Cloud Run 實際跑通新案件建圖與月包增量更新流程，確認無錯誤。 |
+| **階段三：空間清理期** | 確認階段一與階段二連續穩定運作後，再釋放 Google Drive 裡的舊 `.rar` 檔案（本機若硬碟空間充裕可暫留當離線冷備份）。 | Google Drive 僅保留一套無損 Parquet（約 60～75 GB）與輕量 `jid_index/`（~0.15 GB），兼具網站取檔與跨 30 年計量分析能力。 |
