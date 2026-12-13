@@ -37,10 +37,14 @@
    * **原審見解起訖**：`原審以` ～ `為其心證之所由得`（或 `為其判斷之基礎`）。
    * **本院判斷分水嶺**：`本院的判斷` / `得心證之理由`；網頁上的 **「判決理由」** 區塊內容出處嚴格限定為 **`得心證之理由`**（刑事一審則對應實體認定理由）。
    * **句型路標**：`按`（法理大前提起手式）、`經核`（審查結論）、`末查`（文末補充）。
-3. **三大立場分類準則**：
-   * **見解相符**（翡翠綠 `#10b981`）：法院純粹援引該判決意旨作為論據（如「意旨參照」），未對其提出反對、限縮或不同見解。
-   * **部分支持**（琥珀黃 `#f59e0b`）：法院對該判決提出其他限縮、區別或修正見解（或僅援引其中部分見解）。
-   * **原審見解**（天空藍 `#0ea5e9`）：出現於前審判決引述、原審區塊或審查維持／撤銷原判決之段落。
+3. **引用類型與立場分類準則**（詳見 `Citation_Verify_Rules.md`）：
+   * **步驟 0 引用類型（`citationType`）**：依規則 0-1～0-5 由上而下判定 `procedural`（前審歷程）、`doctrine`（見解引用，走步驟 1～5 逐字核對）、`fact`（事實援引，走步驟 F 事實核對）、`record`（卷證引用）與 `unknown`。
+   * **見解立場（`primaryStance`）與方案 B 第二標示**：
+     * **見解相符**（`aligned`，翡翠綠 `#10b981`）：法院純粹援引該判決意旨作為論據（如「意旨參照」），未對其提出反對、限縮或不同見解。
+     * **部分支持**（`partial`，琥珀黃 `#f59e0b`）：法院對該判決提出限縮、區別或僅援引部分見解；若屬引自「原審見解（`lower_affirmed`）」或「附帶說明（`obiter`）」，於前端以同等醒目的第二標示呈現。
+     * **原審見解**（`indirect_lower`，天空藍 `#0ea5e9`）：出現於前審判決引述、原審區塊或審查維持／撤銷原判決之段落。
+     * **查無引文／未核對**（`not_found`／`unverified`）：無法取得全文時嚴格標為 `unverified`，不預設為 `aligned`。
+   * **事實援引核對（`factSupport`）**：對 `fact` 類型核對主文結果（有罪／無罪／駁回／全部或一部撤銷）、罪名核心詞與要素，標示為 `supported`（事實相符）、`partial`（部分相符）、`not_supported`（事實不符）或 `unverified`（未核對）；若被引裁判以代號（如甲○○）去識別化，姓名不計入缺漏並加註說明。
 4. **重複引用合併**：同一判決於本案出現多處時，階層圖合併為單一節點，點擊彈窗內依序列出第 1 處、第 2 處…引用原文與對應截圖。
 
 ### 進階分析與擴充規則（實務邊界規範）
@@ -98,10 +102,13 @@
    * **第一階段（GitHub Actions 每 2 小時自動執行）**：最優先向 GAS 確認是否有 `pending` / `waiting_archive` 案件（無案件時約 3 秒結束）；有案件時依 `JID` 年月從 Google Drive 抓對應月份 `.rar`（以 `lsar` / `unar` 僅解出該筆 JSON），透過 `fetch_and_parse.py` 產出初版三層關聯圖推上網站並標記 `graphed`；若該月份 `.rar` 尚未收錄且無夜間 API 憑證，則標記為 `waiting_archive`（`待資料庫收錄`）並持續追蹤。
    * 需設定 Variable `NEXT_PUBLIC_GAS_QUEUE_URL` 與 Secrets：`GAS_ADMIN_KEY`、`GDRIVE_SERVICE_ACCOUNT_JSON`（或 `GDRIVE_OAUTH_JSON`）、`GDRIVE_FOLDER_ID`（選用備援：`JUDICIAL_API_USER`、`JUDICIAL_API_PASSWORD`）。
    * **第二階段（深度語意複核＋PyMuPDF 截圖）**：於工作環境以真實瀏覽器取得司法院電子 PDF 補齊畫重點截圖、依標準 B 精修立場與「得心證之理由」後結案為 `done`。
-3. **GAS 自動化部署**（`.github/workflows/deploy-gas.yml`）：
+3. **夜間裁判公開狀態檢查與法遵刪除**（`.github/workflows/check-jdoc-public.yml`、`scripts/process_deletions.py`）：
+   * 每日臺灣時間 `00:30`（`16:30 UTC`）透過 GitHub Actions Workload Identity Federation（WIF）免金鑰觸發 GCP `asia-east1` 的 Cloud Run Job `lexcite-jdoc-check`，唯讀檢查站內案件與其引用於司法院系統是否仍公開（完整報告僅寫入 GCP 私有日誌，不印出於公開 Actions log）。
+   * 支援偵測 `JDoc`「查無資料」與 OpenData `Delete-Infor`，執行本地全文／`jid_index` 清除、他案引用去連結與摘錄遮蔽及 `deletion_log` 紀錄（網站案件下架須顯式傳入 `--apply`，預設僅回報）。
+4. **GAS 自動化部署**（`.github/workflows/deploy-gas.yml`）：
    * 當 `gas/**` 有異動推上 `main` 時，透過 `@google/clasp` 自動 `push` 並原地更新同一個 Web App 部署（維持固定網址）。需設定 Secrets：`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
-4. **Actions 執行紀錄自動清理**：
-   * 全專案 6 條 workflows（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`、`gdrive-inventory.yml`、`build-jid-index.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
+5. **Actions 執行紀錄自動清理**：
+   * 既有 6 條工作流程（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`、`gdrive-inventory.yml`、`build-jid-index.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
 
 ---
 
@@ -117,34 +124,34 @@ npm run build  # 產出靜態檔案至 ./out
 
 ## 八、本地判決資料每月檔案同步（Windows）
 
-若希望透過家用台灣網路直接下載司法院 OpenData 裁判書 `.rar` 至本機（或 Google Drive 電腦版掛載目錄 `G:\我的雲端硬碟\LexCite`），可使用 `scripts/opendata_sync.py`：
+若希望透過家用台灣網路直接下載司法院 OpenData 裁判書 `.rar` 至本機目錄（以環境變數 `LEXCITE_ARCHIVE_DIR` 指定，例如獨立磁碟目錄或 Google Drive 掛載目錄），可使用 `scripts/opendata_sync.py`：
 
-1. **環境變數支援**：程式自動讀取 `OPENDATA_USER` / `OPENDATA_PWD`（若未設定則自動改讀 `judicialid` / `judicialpasswd`）。
+1. **環境變數支援**：程式自動讀取 `OPENDATA_USER` / `OPENDATA_PWD`（若未設定則自動改讀 `judicialid` / `judicialpasswd`）；建議於 Windows 使用者環境變數設定 `LEXCITE_ARCHIVE_DIR`（本機 `.rar` 目錄）、`LEXCITE_PARQUET_DIR`（Parquet 目錄）及 `PYTHONUTF8=1`（確保中文路徑相容）。
 2. **歷史全庫批次下載（斷點續傳）**：
    ```powershell
-   python scripts/opendata_sync.py --download-dir "G:\我的雲端硬碟\LexCite"
+   python scripts/opendata_sync.py --download-dir "$env:LEXCITE_ARCHIVE_DIR"
    ```
    * 採 `.part` 暫存寫入，完成後才更名為 `.rar`，並自動跳過已存在的檔案；單檔失敗自動重試 3 次。
-   * 若同步至 `G:\我的雲端硬碟\...`，建議下載期間先暫停 Google Drive 電腦版即時同步，待全部下載完成後再恢復，避免上傳 `.part` 暫存檔。
+   * 若 `LEXCITE_ARCHIVE_DIR` 設為 Google Drive 電腦版掛載目錄，建議下載期間先暫停即時同步，待全部下載完成後再恢復，避免上傳 `.part` 暫存檔。
 3. **本地每月增量同步（只抓最新 1 個月）**：
    ```powershell
    $env:SYNC_LIMIT = "1"
-   python scripts/opendata_sync.py --download-dir "G:\我的雲端硬碟\LexCite"
+   python scripts/opendata_sync.py --download-dir "$env:LEXCITE_ARCHIVE_DIR"
    ```
    * 若搭配 Windows 工作排程器定期執行，亦可直接呼叫 `scripts/run_opendata_sync.bat`（搭配 `scripts/.env.sync` 設定，紀錄會寫入 `scripts/sync.log`）。
 4. **比對本機檔案與司法院 OpenData 是否完全相符（不重新下載）**：
    ```powershell
-   python scripts/opendata_sync.py --verify-dir "G:\我的雲端硬碟\LexCite"
+   python scripts/opendata_sync.py --verify-dir "$env:LEXCITE_ARCHIVE_DIR"
    ```
    * 以多執行緒 `HEAD` 請求快速核對所有月包的**官方檔名（含 Update 版本）、精確位元組大小與壓縮檔檔頭**，列出缺漏、大小不符、過期舊版與殘留 `.part` 檔。若有缺損，重新執行 `--download-dir` 即可自動補抓修復。
 5. **從本機以 Google Drive API 8 MB 分塊續傳補傳漏檔**（繞過 Google Drive 電腦版大檔卡關）：
    ```powershell
-   python scripts/opendata_sync.py --upload-dir "G:\我的雲端硬碟\LexCite"
+   python scripts/opendata_sync.py --upload-dir "$env:LEXCITE_ARCHIVE_DIR"
    ```
    * 需設定 `GDRIVE_FOLDER_ID` 與 `GDRIVE_OAUTH_JSON`（或 `GDRIVE_OAUTH_FILE`），不需司法院帳密；會自動跳過雲端已存在檔案，僅將缺漏的 `.rar` 以 8 MB 分塊續傳補上並顯示上傳進度。
 6. **唯讀比對本機資料夾與遠端 Google Drive 同步差異**（2 秒檢查，不改動任何檔案）：
    ```powershell
-   python scripts/opendata_sync.py --diff-drive "G:\我的雲端硬碟\LexCite"
+   python scripts/opendata_sync.py --diff-drive "$env:LEXCITE_ARCHIVE_DIR"
    ```
    * 需設定 `GDRIVE_FOLDER_ID` 與 Google 憑證（`GDRIVE_OAUTH_FILE` / `GDRIVE_OAUTH_JSON` / `GDRIVE_SERVICE_ACCOUNT_FILE`），不需司法院帳密；會顯示同步完成百分比、已相符／待上傳／大小不符明細。
 
@@ -180,13 +187,14 @@ npm run build  # 產出靜態檔案至 ./out
 3. **Secret Manager 與 IAM 權限**：
    * 於 Secret Manager 建立 5 組 Secret：`OPENDATA_USER`、`OPENDATA_PWD`、`GDRIVE_OAUTH_JSON`、`GAS_ADMIN_KEY`、`GH_PUSH_TOKEN`。
    * 至專案 IAM 賦予 Cloud Run 預設服務帳戶（`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`）**`roles/secretmanager.secretAccessor`** 角色。
-4. **部署 Cloud Run Jobs 與排程**（皆於 `asia-east1`）：
+4. **部署 Cloud Run Jobs 與排程**（皆於 `asia-east1`，共用同一份容器映像檔）：
    * `lexcite-opendata-sync`（預設 `CMD`）：搭配 `Cloud Scheduler`（`0 4 20 * *`，`Asia/Taipei`）每月 20 日 04:00 同步 OpenData 月包。
    * `lexcite-night-queue`（`--command python3 --args cloudrun_queue.py`）：搭配 `Cloud Scheduler`（`0 2 * * *`，`Asia/Taipei`）每日凌晨 02:00 處理新判決與截圖並推回 GitHub。
+   * `lexcite-jdoc-check`（`--command python3 --args -B,scripts/process_deletions.py,--check-cases`）：由 `.github/workflows/check-jdoc-public.yml` 於每日臺灣時間 00:30 透過 WIF 觸發，唯讀檢查站內案件與引用是否仍公開。
 
    > [!TIP]
    > **免費額度與費用控管提醒**：
-   > * 每次 `gcloud run jobs deploy --source .` 都會在 Artifact Registry 留下舊版映像檔，建議更新部署後於 Cloud Shell 檢查並刪除沒有 `latest` 標籤的舊 digest，將總儲存空間維持在每月 **0.5 GB 免費額度內**：
+   > * `lexcite-opendata-sync`、`lexcite-night-queue` 與 `lexcite-jdoc-check` 可**共用同一份 Artifact Registry 映像檔**（以 `gcloud run jobs update <job> --image <共用映像檔>` 更新），並刪除舊版 digest 與 `gs://run-sources-lexcite-asia-east1` 建置暫存檔，將 Artifact Registry 總儲存空間維持在每月 **0.5 GB（500 MB）免費額度內**（約 ~298 MB）：
    >   ```bash
    >   gcloud artifacts docker images list asia-east1-docker.pkg.dev/lexcite/cloud-run-source-deploy --include-tags
    >   ```
@@ -196,8 +204,8 @@ npm run build  # 產出靜態檔案至 ./out
 1. **GitHub Pages**：`Settings → Pages → Source` 選 **GitHub Actions**。
 2. **Fine-grained PAT（`GH_PUSH_TOKEN`）**：於個人 GitHub `Developer settings → Fine-grained tokens` 建立僅授權 `HsinteHuang/LexCite` 之 **`Contents: Read and write`** Token，存入 GCP Secret Manager。
 3. **Actions Variables / Secrets**（`Settings → Secrets and variables → Actions`）：
-   * **Variable**：`NEXT_PUBLIC_GAS_QUEUE_URL`（GAS Web App 網址）、`GCP_WIF_PROVIDER`、`GCP_WIF_SERVICE_ACCOUNT`（GitHub Actions WIF 免金鑰觸發 GCP Cloud Run）。
-   * **Secrets**：`GAS_ADMIN_KEY`、`GDRIVE_FOLDER_ID`、`GDRIVE_SERVICE_ACCOUNT_JSON`（或 `GDRIVE_OAUTH_JSON`）、`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
+   * **Variable**：`NEXT_PUBLIC_GAS_QUEUE_URL`（GAS Web App 網址）。
+   * **Secrets**（`GCP_WIF_*` 亦可放 Variables）：`GAS_ADMIN_KEY`、`GDRIVE_FOLDER_ID`、`GDRIVE_SERVICE_ACCOUNT_JSON`（或 `GDRIVE_OAUTH_JSON`）、`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`、`GCP_WIF_PROVIDER`、`GCP_WIF_SERVICE_ACCOUNT`。
 
 ### 5. 金鑰與設定對照總表
 
@@ -208,11 +216,13 @@ npm run build  # 產出靜態檔案至 ./out
 | `GDRIVE_OAUTH_JSON` | GCP OAuth 用戶端 + `--auth` | GCP Secret Manager（可選存 GitHub Secrets） | 以個人 Google One 配額讀寫 Drive |
 | `GDRIVE_SERVICE_ACCOUNT_JSON` | GCP 服務帳戶金鑰 | GitHub Secrets | GitHub Actions 讀取 Google Drive `.rar` |
 | `NEXT_PUBLIC_GAS_QUEUE_URL` | GAS Web App 部署 | GitHub Variables / GCP Env | 前端與背景讀寫佇列入口網址 |
-| `GCP_WIF_PROVIDER` / `GCP_WIF_SERVICE_ACCOUNT` | GCP Workload Identity Federation | GitHub Variables | `.github/workflows/check-jdoc-public.yml` 免金鑰觸發 `lexcite-jdoc-check` |
+| `GCP_WIF_PROVIDER` / `GCP_WIF_SERVICE_ACCOUNT` | GCP Workload Identity Federation | GitHub Secrets（或 Variables） | `.github/workflows/check-jdoc-public.yml` 免金鑰觸發 `lexcite-jdoc-check` |
 | `ADMIN_KEY` / `GAS_ADMIN_KEY` | 自訂高強度密碼 | GAS 指令碼屬性 / GitHub Secrets / GCP Secret Manager | 保護 `mark_graphed` / `mark_done` 等狀態更新 |
 | `CLASP_RC_JSON` | `clasp login` (`~/.clasprc.json`) | GitHub Secrets | GitHub Actions 自動部署 GAS |
 | `GAS_SCRIPT_ID` / `GAS_DEPLOYMENT_ID` | GAS 專案設定與部署管理 | GitHub Secrets | 固定更新同一個 GAS Web App |
 | `GH_PUSH_TOKEN` | GitHub Fine-grained PAT | GCP Secret Manager | GCP 台灣機房推回 JSON 與截圖至 `main` |
+| `LEXCITE_ARCHIVE_DIR` | 使用者自訂本機路徑 | 本機 Windows 環境變數 | 存放司法院 `.rar` 月包之本機目錄 |
+| `LEXCITE_PARQUET_DIR` | 使用者自訂本機路徑 | 本機 Windows 環境變數 | 存放 DuckDB／Parquet 轉檔結果之本機目錄 |
 
 ---
 
@@ -223,8 +233,13 @@ npm run build  # 產出靜態檔案至 ./out
 | 檔案路徑 | 功能說明 |
 | :--- | :--- |
 | `README.md` | 專案說明文件，涵蓋系統架構、判決解析規則、截圖規範、自動化管線、金鑰設定與檔案清冊。 |
+| `AGENTS.md` | AI 開發助理與協作者強制規範（第二階段去識別化、判決理由出處限定、法院校對、原始 PDF 不入庫）。 |
+| `HANDOVER.md` | 專案交接文件，彙整角色分工、工作偏好、原文取得限制、環境資訊與重要決策紀錄。 |
+| `Citation_Verify_Rules.md` | 引用核對規則（步驟 0 引用類型、步驟 1～5 見解逐字核對、步驟 F 事實援引核對、勘誤 G1～G4 與原文查證紀錄）。 |
+| `Daily_Sync_Design.md` | `JList` + `JDoc` 每日增量同步與移除／不公開法遵處理設計文件。 |
+| `worknote.md` | 各批次工作清單、處理回覆與複核紀錄。 |
 | `Gemini_API.md` | Google Gemini API 申請流程、安全原則、各環境金鑰設定、`google-genai` SDK 測試與模型選用指南。 |
-| `GCP_AUTO.md` | GitHub 觸發 GCP Cloud Run Jobs 自動化部署架構比較、最小權限 IAM 與 WIF 認證規劃文件。 |
+| `GCP_AUTO.md` | GitHub 觸發 GCP Cloud Run Jobs 自動化部署架構比較、最小權限 IAM、WIF 認證與 `lexcite-jdoc-check` 一次性設定指令。 |
 | `DuckDB_table.md` | 司法院 30 年裁判書資料儲存與計量分析架構規劃（DuckDB + Parquet 4 表星狀模型、BigQuery 月費試算與 OLTP/OLAP 選型比較）。 |
 | `package.json` | 定義專案名稱、相依套件（Next.js、React、`@xyflow/react`、`lucide-react`、Tailwind CSS）與 `dev` / `build` / `start` 指令。 |
 | `package-lock.json` | 鎖定 npm 相依套件的精確版本，確保本地與 CI/CD 建置環境一致。 |
@@ -232,7 +247,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `next-env.d.ts` | Next.js 自動產生的 TypeScript 型別宣告檔。 |
 | `tsconfig.json` | TypeScript 編譯設定與 `@/*` 路徑別名定義。 |
 | `postcss.config.mjs` | PostCSS 組態檔，設定 Tailwind CSS v4 編譯外掛。 |
-| `Dockerfile` | GCP Cloud Run Job 容器映像檔定義（Python 3.12 + `git` + `unar`），打包 `scripts/` 同步與佇列處理腳本。 |
+| `Dockerfile` | GCP Cloud Run Job 容器映像檔定義（Python 3.12 + `git` + `unar`），打包 `scripts/` 同步、佇列與法遵檢查腳本及 `src/data/cases/`。 |
 | `.gitignore` | Git 忽略清單，排除 `node_modules/`、`.next/`、`out/`、`.env*`、`scripts/sync.log` 與各類憑證 JSON 檔。 |
 
 ### 2. GitHub Actions 工作流程（`.github/workflows/`）
@@ -242,6 +257,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `.github/workflows/deploy.yml` | 推送至 `main` 時建置 Next.js 靜態網站並部署至 GitHub Pages，結束後自動清理舊紀錄僅保留最近 5 筆。 |
 | `.github/workflows/deploy-gas.yml` | 當 `gas/**` 異動推上 `main` 時，透過 `@google/clasp` 自動推送並原地更新同一個 GAS Web App 部署。 |
 | `.github/workflows/process-queue.yml` | 每 2 小時自動執行（或手動指定 `jid`），執行 `scripts/process_gdrive_queue.py` 解析待處理案件並提交更新。 |
+| `.github/workflows/check-jdoc-public.yml` | 每日臺灣時間 `00:30`（`16:30 UTC`）透過 WIF 觸發 GCP `lexcite-jdoc-check`，唯讀檢查站內案件與引用是否仍公開。 |
 | `.github/workflows/sync-opendata-gdrive.yml` | 手動或台灣自架 Runner 備用的 OpenData 月包同步至 Google Drive 工作流程（無排程）。 |
 | `.github/workflows/gdrive-inventory.yml` | 手動觸發之唯讀 Google Drive 容量盤點工作流程，執行 `scripts/gdrive_inventory.py` 產出年份分布與 BigQuery 費用推估報表。 |
 | `.github/workflows/build-jid-index.yml` | 手動觸發之增量年度 JID 索引建置與引用連結回填工作流程，掃描 `.rar` 檔名建立輕量索引並自動更新 `src/data/cases/*.json` 精準直連網址。 |
@@ -256,25 +272,31 @@ npm run build  # 產出靜態檔案至 ./out
 | `src/app/cases/[slug]/page.tsx` | 個別案件專頁，依序呈現基本資訊與統計卡、分類判決字號圖卡、三層階層圖譜、爭點／論點雙欄及判決理由與截圖。 |
 | `src/components/CaseDirectory.tsx` | 首頁案件目錄與搜尋篩選元件，含司法院網址白名單驗證、送出待解析判決至 GAS/GitHub 及「Google Drive 待解析佇列」即時面板。 |
 | `src/components/CitationGraph.tsx` | 基於 `@xyflow/react` 的三層互動式引用階層圖譜（本案判決 → 論點＋法條 → 引用判決），支援依立場篩選節點。 |
-| `src/components/CitationModal.tsx` | 引用細節彈出視窗，顯示立場徽章、案號、判決日期、引用重點、對應爭點與論點、原文段落、劃記截圖與司法院閱讀連結。 |
+| `src/components/CitationModal.tsx` | 引用細節彈出視窗，顯示立場與第二標示徽章、案號、判決日期、引用重點、對應爭點與論點、事實核對／省略說明、原文段落、劃記截圖與司法院閱讀連結。 |
 | `src/components/HighlightImageThumb.tsx` | 判決書劃記截圖縮圖元件，處理 `withBasePath` 路徑前綴並提供 Lightbox 點擊放大檢視。 |
-| `src/components/StanceBadge.tsx` | 立場徽章元件與 `STANCE_META` 色碼定義（`aligned` 見解相符／翡翠綠、`partial` 部分支持／琥珀黃、`indirect_lower` 原審見解／天空藍）。 |
+| `src/components/StanceBadge.tsx` | 立場徽章元件，定義 `STANCE_META`（`aligned`、`partial`、`indirect_lower`、`lower_affirmed`、`not_found`、`unverified`）、`FACT_SUPPORT_META` 與方案 B 第二標示。 |
 | `src/lib/cases.ts` | 伺服器端案件資料讀取工具（`getAllCases`、`getCaseBySlug`），從 `src/data/cases/*.json` 載入並依判決日期排序。 |
-| `src/types/judgment.ts` | 全站核心 TypeScript 型別定義（`StanceType`、`CitationOccurrence`、`CitedJudgment`、`JudgmentCase` 等）。 |
+| `src/types/judgment.ts` | 全站核心 TypeScript 型別定義（`StanceType`、`CitationType`、`FactSupportType`、`FidelityType`、`AttributionType`、`CitedJudgment`、`JudgmentCase` 等）。 |
 
 ### 4. 案件資料與公開靜態資源（`src/data/cases/`、`public/`）
 
 | 檔案路徑 | 功能說明 |
 | :--- | :--- |
-| `src/data/cases/TNHV-113-上-127-20260210-1.json` | 臺灣高等法院臺南分院 113 年度上字第 127 號案件之結構化解析與引用關係資料。 |
-| `src/data/cases/TPDM-114-訴-51-20260416-2.json` | 臺灣臺北地方法院 114 年度訴字第 51 號案件之結構化解析與引用關係資料。 |
-| `src/data/cases/TPHV-114-重上-117-20260929-2.json` | 臺灣高等法院 114 年度重上字第 117 號案件之結構化解析與引用關係資料。 |
-| `src/data/cases/TPHV-114-重上-286-20261103-1.json` | 臺灣高等法院 114 年度重上字第 286 號案件之結構化解析與引用關係資料。 |
-| `src/data/cases/TPSV-115-台上-1001-20260902-1.json` | 最高法院 115 年度台上字第 1001 號案件之結構化解析與引用關係資料。 |
+| `src/data/cases/TNHV-113-上-127-20260210-1.json` | 臺灣高等法院臺南分院 113 年度上字第 127 號民事判決之結構化解析與引用核對資料。 |
+| `src/data/cases/TPDM-114-訴-51-20260416-2.json` | 臺灣臺北地方法院 114 年度訴字第 51 號刑事判決之結構化解析與引用核對資料。 |
+| `src/data/cases/TPDM-115-審簡-1959-20261130-1.json` | 臺灣臺北地方法院 115 年度審簡字第 1959 號刑事簡易判決之結構化解析與引用核對資料。 |
+| `src/data/cases/TPHM-114-國審上重訴-4-20260127-6.json` | 臺灣高等法院 114 年度國審上重訴字第 4 號刑事判決之結構化解析與引用核對資料。 |
+| `src/data/cases/TPHV-114-重上-117-20260929-2.json` | 臺灣高等法院 114 年度重上字第 117 號民事判決之結構化解析與引用核對資料。 |
+| `src/data/cases/TPHV-114-重上-286-20261103-1.json` | 臺灣高等法院 114 年度重上字第 286 號民事判決之結構化解析與引用核對資料。 |
+| `src/data/cases/TPSV-115-台上-1001-20260902-1.json` | 最高法院 115 年度台上字第 1001 號民事裁定之結構化解析與引用核對資料。 |
 | `public/robots.txt` | 搜尋引擎爬蟲阻擋設定（`User-agent: *`、`Disallow: /`）。 |
-| `public/screenshots/TNHV-113-上-127-20260210-1/*.png` | 臺南高分院 113 年度上字第 127 號案件之引用段落與判決理由（`REASON-03`、`REASON-04`）PyMuPDF 劃記截圖（共 13 張）。 |
-| `public/screenshots/TPDM-114-訴-51-20260416-2/*.png` | 臺北地院 114 年度訴字第 51 號案件之引用段落與判決理由（`REASON-02`）PyMuPDF 劃記截圖（共 9 張）。 |
-| `public/screenshots/TPHV-114-重上-286-20261103-1/*.png` | 臺灣高院 114 年度重上字第 286 號案件之引用段落與判決理由（`REASON-01`、`REASON-03`）PyMuPDF 劃記截圖（共 10 張）。 |
+| `public/screenshots/TNHV-113-上-127-20260210-1/*.png` | 臺南高分院 113 年度上字第 127 號之 PyMuPDF 去識別化劃記截圖（13 張）。 |
+| `public/screenshots/TPDM-114-訴-51-20260416-2/*.png` | 臺北地院 114 年度訴字第 51 號之 PyMuPDF 去識別化劃記截圖（9 張）。 |
+| `public/screenshots/TPDM-115-審簡-1959-20261130-1/*.png` | 臺北地院 115 年度審簡字第 1959 號之 PyMuPDF 去識別化劃記截圖（8 張）。 |
+| `public/screenshots/TPHM-114-國審上重訴-4-20260127-6/*.png` | 臺灣高院 114 年度國審上重訴字第 4 號之 PyMuPDF 去識別化劃記截圖（9 張）。 |
+| `public/screenshots/TPHV-114-重上-117-20260929-2/*.png` | 臺灣高院 114 年度重上字第 117 號之 PyMuPDF 去識別化劃記截圖（23 張）。 |
+| `public/screenshots/TPHV-114-重上-286-20261103-1/*.png` | 臺灣高院 114 年度重上字第 286 號之 PyMuPDF 去識別化劃記截圖（10 張）。 |
+| `public/screenshots/TPSV-115-台上-1001-20260902-1/*.png` | 最高法院 115 年度台上字第 1001 號之 PyMuPDF 去識別化劃記截圖（4 張）。 |
 
 ### 5. Google Apps Script 佇列服務（`gas/`）
 
@@ -283,20 +305,22 @@ npm run build  # 產出靜態檔案至 ./out
 | `gas/Code.gs` | GAS Web App 主程式，提供 `doGet` / `doPost` 讀寫 Google Drive `pending_queue.json`，具 `LockService` 併發鎖、網址／`JID` 驗證、去重與 `ADMIN_KEY` 狀態更新保護。 |
 | `gas/appsscript.json` | GAS 專案組態檔，設定 `Asia/Taipei` 時區、V8 執行環境與匿名可存取之 Web App 權限。 |
 
-### 6. Python 資料同步、解析與截圖腳本（`scripts/`）
+### 6. Python 資料同步、解析、核對與截圖腳本（`scripts/`）
 
 | 檔案路徑 | 功能說明 |
 | :--- | :--- |
 | `scripts/opendata_sync.py` | 司法院 OpenData 裁判書 `.rar` 月包同步工具，支援上傳至 Google Drive（8 MB 分塊續傳）、`--list`、`--auth`、`--download-dir`、`--verify-dir`（三層完整性核對）與 `--upload-dir`（本機補傳）。 |
 | `scripts/process_gdrive_queue.py` | 第一階段佇列處理腳本，從 GAS 讀取待處理案件、自 Google Drive 抓取月份 `.rar` 並以 `lsar`/`unar` 擷取單筆 JSON（或退回夜間 `/JDoc` API），產生圖譜並更新 GAS 狀態。 |
 | `scripts/fetch_and_parse.py` | 司法院夜間單筆 API（`/Auth`、`/JDoc`）抓取器與規則式判決解析器，負責案號抽取、立場分類、爭點論點切分，並於有 `JFULLPDF` 時產製截圖。 |
-| `scripts/highlight_pdf.py` | PyMuPDF（`fitz`）與 Pillow PDF 劃記截圖工具，依字元座標定位多行中文段落、繪製螢光筆／邊條／底線／理由編號圓圈並支援跨頁拼接。 |
+| `scripts/verify_citations.py` | 引用核對引擎，實作 `Citation_Verify_Rules.md` 步驟 0（`citationType`）、步驟 1～5（見解引文逐字與歸屬核對）及步驟 F（事實援引與罪名／主文結果核對）。 |
+| `scripts/highlight_pdf.py` | PyMuPDF（`fitz`）與 Pillow PDF 劃記截圖工具，依字元座標定位多行中文段落、繪製螢光筆／邊條／底線／理由編號圓圈、自動去識別化遮罩並支援跨頁拼接。 |
 | `scripts/cloudrun_queue.py` | GCP Cloud Run（`asia-east1`）夜間排程進入點，檢查 GAS 佇列、淺層 clone 儲存庫、執行 `process_gdrive_queue.main()` 並推回產出檔案至 `main`。 |
 | `scripts/gdrive_queue.py` | 本機命令列工具，用於直接讀取或手動更新 Google Drive 中的 `pending_queue.json`（`list`、`mark-done`、`mark-failed`）。 |
 | `scripts/gdrive_inventory.py` | 唯讀 Google Drive 容量盤點腳本，統計壓縮月包總數、年份容量與缺漏月份，並推估 BigQuery 儲存月費。 |
 | `scripts/build_jid_index.py` | 增量年度 JID 索引建置腳本，以 `lsar` 讀取 `.rar` 內部檔名（不解壓）產出按民國年分檔之 `<year>.txt.gz`，支援 Google Drive `jid_index/` 與 GitHub Release 自動備援。 |
 | `scripts/resolve_citation_urls.py` | 引用判決連結解析器，依站內案件與輕量年度 JID 索引自動回填各引用判決之精準 `fjudId`、`fjudUrl`（`data.aspx?ty=JD&id=...`）、`rocDate` 與 `localSlug`。 |
 | `scripts/process_deletions.py` | 移除與不公開裁判法遵處理器，支援 `JDoc`「查無資料」與 `Delete-Infor` 解析、他案引用去連結與摘錄遮蔽、`jid_index` 刪除、`deletion_log` 寫入及夜間 `--check-cases` 唯讀檢查。 |
+| `scripts/tests/` | Python 單元測試套件（`test_verify_citations.py`、`test_process_deletions.py`）。 |
 | `scripts/requirements.txt` | Python 腳本相依套件清單（`google-api-python-client`、`google-auth`、`pymupdf`、`pillow`）。 |
 | `scripts/run_opendata_sync.bat` | Windows 工作排程器用批次檔，設定 UTF-8 編碼後執行 `opendata_sync.py` 並將輸出寫入 `scripts/sync.log`。 |
 
