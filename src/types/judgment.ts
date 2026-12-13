@@ -6,6 +6,19 @@ export type StanceType =
   | "not_found"
   | "unverified";
 
+export type CitationType =
+  | "procedural"
+  | "doctrine"
+  | "fact"
+  | "record"
+  | "unknown";
+
+export type FactSupportType =
+  | "supported"
+  | "partial"
+  | "not_supported"
+  | "unverified";
+
 export type FidelityType = "full" | "partial" | "not_found" | "unverified";
 
 export type AttributionType = "sc_own" | "lower_affirmed" | "obiter" | "unknown";
@@ -27,8 +40,10 @@ export interface CitedJudgment {
   court: string;
   caseCategory: string; // e.g., "刑事判決" | "民事判決" | "刑事判例"
   primaryStance: StanceType;
-  fidelity?: FidelityType;
-  attribution?: AttributionType;
+  citationType?: CitationType;
+  factSupport?: FactSupportType | null;
+  fidelity?: FidelityType | null;
+  attribution?: AttributionType | null;
   missingClauses?: string[];
   omittedText?: string | null;
   sourceLocation?: string;

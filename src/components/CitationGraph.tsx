@@ -124,6 +124,8 @@ function CitedJudgmentNode({ data }: NodeProps<Node<CitationNodeData>>) {
           stance={citation.primaryStance}
           attribution={citation.attribution}
           fidelity={citation.fidelity}
+          citationType={citation.citationType}
+          factSupport={citation.factSupport}
         />
         {citation.occurrences.length > 1 && (
           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">

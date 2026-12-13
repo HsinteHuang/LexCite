@@ -242,6 +242,7 @@ def infer_stance(
         fulltext_provider=fulltext_provider,
         is_indirect_lower=is_indirect_lower,
         is_parallel=is_parallel,
+        paragraph=paragraph,
     )
     if res.fidelity == "unverified" and is_indirect_lower:
         res.primary_stance = "indirect_lower"
@@ -373,6 +374,8 @@ def extract_citations(
                         "court": resolved_court,
                         "caseCategory": kind,
                         "primaryStance": stance,
+                        "citationType": vres.citation_type,
+                        "factSupport": vres.fact_support,
                         "fidelity": vres.fidelity,
                         "attribution": vres.attribution,
                         "missingClauses": vres.missing_clauses,

@@ -362,7 +362,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ### 🔴 P1：引用核對正確性
 
-#### [ ] 13. 實作步驟 0「引用類型判斷」與步驟 F「事實援引核對」
+#### [x] 13. 實作步驟 0「引用類型判斷」與步驟 F「事實援引核對」
 
 * **位置**：`scripts/verify_citations.py`、`scripts/fetch_and_parse.py`、`src/types/judgment.ts`
 * **問題**：現行對所有引用都做逐字核對，「事實援引」（例：「經……刑事判決在案」「經本院……判決應給付……」）的引文是引用方自己的敘述，必然找不到，被誤判為 `not_found`。目前 TPHV-114-重上-286 有 4 筆、TPHV-114-重上-117 有 2 筆屬此情形。
@@ -371,22 +371,22 @@ with tempfile.TemporaryDirectory() as tmp:
   * 只有 `doctrine` 走步驟 1～5；`fact`、`record` 走步驟 F（F-1～F-4）判定 `factSupport`，`fidelity`／`attribution` 填 `null`，`primaryStance` 依步驟 F 對照表推導。
   * 型別新增 `citationType`、`factSupport`；前端主標示「事實援引」＋第二標示核對結果（沿用方案 B 的第二標示元件）。
 * **驗收標準**：新增測試涵蓋 4 種類型各至少 1 例，事實援引例請用 TPHV-114-重上-286 的「李○穎、郭○谷……114年度審金訴字第1411號……在案」與 TPHV-114-重上-117 的「經本院111年度上字第316號判決應給付……」；`TPSV-109-台上-201`（意旨參照）仍須走逐字核對，不得被歸為事實援引。
-* **處理回覆**：
+* **處理回覆**：已完成。於 `scripts/verify_citations.py` 新增 `step0_classify_citation_type()`（依 0-1～0-5 由上而下命中即停）與 `stepF_verify_fact_support()`（依 F-1～F-4 比對主文／事實認定並推導 `factSupport` 與 `primaryStance`，`fact`/`record`/`procedural` 之 `fidelity`/`attribution` 為 `None`）；同步更新 `scripts/fetch_and_parse.py`、`src/types/judgment.ts`、`src/components/StanceBadge.tsx`、`src/components/CitationModal.tsx`、`src/components/CitationGraph.tsx`、`src/app/cases/[slug]/page.tsx`。`scripts/tests/test_verify_citations.py` 新增 `test_step0_four_types_and_step_f` 涵蓋 `procedural`、`doctrine`（含 `TPSV-109-台上-201` 意旨參照）、`fact`（`TYDM-114-審金訴-1411`、`TPHV-111-上-316`）與 `record`（9/9 單元測試全數通過）。
 
-#### [ ] 14. 重新核對全部案件並產出差異報告
+#### [x] 14. 重新核對全部案件並產出差異報告
 
 * **位置**：`src/data/cases/` 全部 7 件；報告存 `reports/citation_reverify_<日期>.md`
 * **修正方式**：以第 13 項完成後的程式重跑；報告列出每筆引用的 `citationType` 與新舊標示；**經使用者確認後再寫回**。
 * **驗收標準**：TPHV-286 的 4 筆、TPHV-117 的 2 筆不再是 `not_found`（改為事實援引的核對結果）；TNHV-113-上-127 的 8 件仍與規則第四節一致（回歸測試不得退化）。
-* **處理回覆**：
+* **處理回覆**：已完成差異報告並更新至 `reports/citation_reverify_2026-12-13.md`（尚未覆寫 `src/data/cases/*.json`，待使用者確認後再寫回）。掃描全部 7 件案件共 44 筆引用（`doctrine` 25、`fact` 12、`record` 1、`procedural` 5、`unknown` 1）：`TPHV-114-重上-286` 4 筆事實援引全數脫離 `not_found`（3 筆 `supported`、`ULDM-113-訴-564` `partial`）；`TPHV-114-重上-117` 2 筆事實援引脫離 `not_found`（`TPHV-111-上-316` `supported`、`TPHV-111-家上更一-16` `partial`），`TPDV-106-重訴-643` 判為 `record`；`TNHV-113-上-127` 8 筆最高法院引用維持與規則第四節 8/8 ✅ 一致。
 
-#### [ ] 15. 檢視 `f0e8f20` 放寬的歸屬判斷，補反例測試
+#### [x] 15. 檢視 `f0e8f20` 放寬的歸屬判斷，補反例測試
 
 * **位置**：`scripts/verify_citations.py` 的 `_classify_span_attribution()`（`f0e8f20` 修改處）
 * **問題**：`f0e8f20` 新增「句首為『又』且原審區塊已結束即判 `sc_own`」、規則 4-3 改為 `本院(?:之)?判斷`、`win_before` 由 2500 擴大為 5000 字。範圍可能過寬：例如最高法院轉述**上訴人主張**或**原審另一段理由**時也可能以「又」起句，會被誤判為最高法院見解。
 * **修正方式**：補至少 2 個反例測試（「上訴論旨略以：……又……」「原審……。又……為其判斷之基礎」），確認不會被判 `sc_own`；若會，收斂條件（例如「又」須位於「按」段落內，與規則 4-4 一致）。
 * **驗收標準**：反例測試通過，既有 7 項測試不退化；回覆中說明 `f0e8f20` 每項放寬的理由與觸發它的實際案例。
-* **處理回覆**：
+* **處理回覆**：已完成收斂並補齊反例測試（`test_item15_attribution_counterexamples_you_not_sc_own` 通過，全數 9 項測試無退化）。(1) **收斂實作**：於 `_classify_span_attribution()` 規則 4-1 與規則 4-4 收緊「又」起句條件——若「又」位於 `上訴論旨略以` 等上訴人主張區塊內，或所在段落（至下一個 `\n` / 句號區段）含有 `為其判斷之基礎` 等原審判斷收尾語，即排除 `sc_own` 並歸類為 `lower_affirmed` / `unknown`。(2) **`f0e8f20` 各項放寬理由與觸發實例**：① `win_before = 5000`：因 `TPSM-112-台上-1663` 之論證節次 `（四）` 距主段首「四、惟按：」約 2,700 字，原 2,500 字視窗無法覆蓋段首而漏判 `sc_own`；② `本院(?:之)?判斷`：因 `TPSV-113-台簡上-22` 與 `TPSV-110-台上-1323` 之最高法院自為論述標題為「四、本院判斷：」（無「之」字），原正則未命中；③ 規則 4-4 句首「又」：因 `TPSM-113-台上-2373`（第五段「五、刑罰之量定……」）與 `TPSM-113-台上-4487`（「六、又第一審判決之科刑事項……」）之最高法院自行論述以「又」銜接前段，收斂後已可兼顧該等實例與反例排除。
 
 ---
 

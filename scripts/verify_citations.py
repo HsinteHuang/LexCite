@@ -49,10 +49,27 @@ SECONDARY_LABELS = {
 }
 
 
+FACT_SUPPORT_LABELS = {
+    "supported": "事實相符",
+    "partial": "部分相符",
+    "not_supported": "事實不符",
+    "unverified": "未核對",
+}
+
+FACT_SUPPORT_TO_STANCE = {
+    "supported": "aligned",
+    "partial": "partial",
+    "not_supported": "not_found",
+    "unverified": "unverified",
+}
+
+
 @dataclass
 class VerificationResult:
-    fidelity: str = "unverified"  # full | partial | not_found | unverified
-    attribution: str = "unknown"  # sc_own | lower_affirmed | obiter | unknown
+    citation_type: str = "doctrine"  # procedural | doctrine | fact | record | unknown
+    fact_support: str | None = None  # supported | partial | not_supported | unverified (only fact/record)
+    fidelity: str | None = "unverified"  # full | partial | not_found | unverified (None for fact/record/procedural)
+    attribution: str | None = "unknown"  # sc_own | lower_affirmed | obiter | unknown (None for fact/record/procedural)
     primary_stance: str = "unverified"  # aligned | partial | indirect_lower | lower_affirmed | not_found | unverified
     main_label: str = "未核對"
     secondary_label: str | None = None
@@ -67,6 +84,62 @@ def normalize_zh(text: str) -> str:
     out = re.sub(r"[\s\u3000]+", "", text or "")
     out = out.replace("台", "臺").replace("(", "（").replace(")", "）")
     return out
+
+
+# ---------------------------------------------------------------------------
+# Step 0: Classify citation type (Rules 0-1..0-5, top-to-bottom)
+# ---------------------------------------------------------------------------
+
+def step0_classify_citation_type(
+    paragraph: str,
+    quote: str = "",
+    is_indirect_lower: bool = False,
+    is_lower_preamble: bool = False,
+) -> str:
+    """
+    Rules 0-1..0-5 (G4, top-to-bottom, stop on first match):
+      0-1: procedural (本案前審)
+      0-2: doctrine (見解引用: 意旨參照 / 參照 / 判決意旨 / 判決要旨)
+      0-3: fact (事實援引: 經…判決認定/確定/在案/應給付, 有…判決可參/可稽/可佐)
+      0-4: record (卷證引用: 筆錄、卷宗、證物、調閱…卷)
+      0-5: unknown
+    """
+    src = f"{quote} {paragraph}".strip()
+
+    # 0-2 doctrine check first if explicit 意旨參照/參照 is present and NOT lower preamble
+    has_doctrine_marker = bool(
+        re.search(r"(?:意旨|要旨|見解)?參照[）)]?|依.{0,30}(?:判決|裁定|判例)(?:意旨|要旨)|(?:判決|裁定|判例)(?:意旨|要旨)", src)
+    )
+
+    # 0-1 procedural (本案前審)
+    if is_indirect_lower or is_lower_preamble:
+        if not has_doctrine_marker:
+            return "procedural"
+    if not has_doctrine_marker and re.search(
+        r"第一審判決提起上訴|不服[^。]{0,30}第一審判決|原審(?:判決|為[^。]{0,12}敗訴之判決)|本案前審",
+        src,
+    ):
+        return "procedural"
+
+    # 0-2 doctrine
+    if has_doctrine_marker:
+        return "doctrine"
+
+    # 0-4 record (check before/alongside fact if explicit 筆錄/調閱卷宗)
+    if re.search(r"(?:筆錄|卷宗|證物)[^。]{0,20}(?:判決書|裁定)|調閱[^。]{0,20}卷", src):
+        return "record"
+
+    # 0-3 fact (事實援引)
+    if re.search(
+        r"(?:經|業經)[^。]{0,80}(?:判決|裁定|案件)[^。]{0,40}(?:認定|確定|在案|有罪|無罪|判處|駁回|應給付|應連帶給付|犯[^。]{0,20}罪)"
+        r"|有[^。]{0,40}(?:判決|裁定)可(?:參|稽|佐)"
+        r"|所涉[^。]{0,40}案件[^。]{0,60}(?:判決|裁定)",
+        src,
+    ):
+        return "fact"
+
+    # 0-5 unknown
+    return "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -349,6 +422,7 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
     near_after = norm_full[end : min(len(norm_full), end + 250)]
 
     # Rule 4-1: Sandwiched in 原審以...為其判斷之基礎 / 為其心證之所由得
+    # Also catch '原審……。又……為其判斷之基礎' when '為其判斷之基礎' appears in win_after before any 按/本院.
     m_open = list(re.finditer(r"原審(?:係)?以[：:]?", win_before))
     m_close = list(re.finditer(r"為其心證之所由得|為其判斷之基礎|為其主要論據", win_before))
     last_open = m_open[-1].start() if m_open else -1
@@ -356,6 +430,12 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
     if last_open > last_close:
         if re.search(r"為其心證之所由得|為其判斷之基礎|為其主要論據", win_after):
             return "lower_affirmed"
+    m_after_close = re.search(r"為其心證之所由得|為其判斷之基礎|為其主要論據", win_after)
+    if m_after_close:
+        before_close_seg = win_after[: m_after_close.start()]
+        if not re.search(r"(?:^|。)(?:[一二三四五六七八九十]+、)?(?:按|惟按|本院)", before_close_seg):
+            if re.search(r"原審", win_before[max(last_close, 0) :]):
+                return "lower_affirmed"
 
     # Rule 4-2: Obiter after procedural dismissal ('末查'/'另' ... '附此敘明')
     dismiss_hits = list(re.finditer(r"上訴(?:自)?非合法|上訴為不合法|應認其上訴為不合法|裁定駁回", win_before))
@@ -368,27 +448,37 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
     if re.search(r"本院(?:之)?判斷|本院廢棄原審判決之理由|本院廢棄發回之理由|得心證之理由", win_before):
         return "sc_own"
 
-    # Rule 4-4 (G3): After lower-court reasoning ends, sentence or paragraph starting with '按'
-    # (allows optional section numbering like '四、按' or '（一）按'), as well as subsequent
-    # sentences in the same '按' paragraph (e.g. starting with '又'/'再'/'且'/'復'/'另')
-    # until '原審', '經核', or the next top-level section heading. '上訴論旨' before '按' does not exclude it.
+    # Rule 4-4 (G3, tightened per Item 15): After lower-court reasoning ends, sentence or paragraph
+    # starting with '按' (allows optional section numbering like '四、按'), as well as subsequent
+    # sentences in the same '按' paragraph (e.g. '又'/'再'/'且'/'復'/'另') until '原審', '經核',
+    # or the next top-level section heading. '上訴論旨' before '按' does not exclude it,
+    # BUT a '又' sentence inside an active '上訴論旨略以' block is NOT sc_own.
     _NUM_PREFIX = r"(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[）)]|[0-9]+[、.])?"
     last_period = norm_full.rfind("。", 0, start)
     sent_head = norm_full[last_period + 1 : min(len(norm_full), last_period + 12)]
     if re.match(rf"^{_NUM_PREFIX}(?:按|又按|復按|再按|末按|惟按|復查)", sent_head):
         return "sc_own"
     if last_open <= last_close:
-        if re.match(rf"^{_NUM_PREFIX}又", sent_head):
-            return "sc_own"
         after_lower = win_before[max(last_close, 0) :]
-        an_matches = list(re.finditer(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按|惟按)", after_lower))
-        if an_matches:
-            since_an = after_lower[an_matches[-1].end() :]
-            next_section_re = r"。(?:[一二三四五六七八九十]+、)"
-            if not re.search(r"原審(?:係)?以|原判決(?:說明|認定|謂)|經核于|經核於|據上論結", since_an) and not re.search(
-                next_section_re, since_an
-            ):
+        # Check if currently inside an 上訴論旨/上訴意旨 block without a subsequent 按/惟按/numbered SC section
+        m_appeal = list(re.finditer(r"上訴(?:意旨|論旨)略以[：:]?", after_lower))
+        m_sc_turn = list(re.finditer(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按|惟按)|。(?:[五六七八九十]+、)(?!上訴)", after_lower))
+        in_appeal_block = bool(m_appeal) and (not m_sc_turn or m_appeal[-1].start() > m_sc_turn[-1].start())
+
+        if not in_appeal_block:
+            # Top-level numbered '六、又...' or '又' inside a numbered SC reasoning section (not 上訴論旨)
+            if re.match(r"^[一二三四五六七八九十]+、又", sent_head):
                 return "sc_own"
+            if re.match(r"^又", sent_head) and m_sc_turn:
+                return "sc_own"
+            an_matches = list(re.finditer(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按|惟按)", after_lower))
+            if an_matches:
+                since_an = after_lower[an_matches[-1].end() :]
+                next_section_re = r"。(?:[一二三四五六七八九十]+、)"
+                if not re.search(r"原審(?:係)?以|原判決(?:說明|認定|謂)|經核于|經核於|據上論結", since_an) and not re.search(
+                    next_section_re, since_an
+                ):
+                    return "sc_own"
 
     # Rule 4-5
     return "unknown"
@@ -457,6 +547,119 @@ def step5_merge_stance(
 
 
 # ---------------------------------------------------------------------------
+# Step F: Fact & Record Citation Verification (Rules F-1..F-4)
+# ---------------------------------------------------------------------------
+
+_FACT_CHARGE_PATTERNS = [
+    r"三人以上共同犯?詐欺取財罪",
+    r"幫助犯?詐欺取財罪",
+    r"詐欺取財罪",
+    r"一般洗錢罪",
+    r"洗錢罪",
+    r"過失致死",
+    r"凌虐(?:致死)?",
+    r"偽造文書",
+    r"無期徒刑",
+    r"應連帶給付",
+    r"應給付",
+    r"有罪",
+]
+
+
+def _extract_fact_elements(quote: str) -> list[tuple[str, str]]:
+    """
+    Rule F-1: Extract verifiable fact elements from a fact/record quote.
+    Returns list of (display_label, regex_pattern_for_norm_text).
+    """
+    elements: list[tuple[str, str]] = []
+    seen_labels: set[str] = set()
+
+    # 1. Masked or full person names (e.g. 李○穎, 郭俊谷, 車○寶)
+    for m in re.finditer(r"([\u4e00-\u9fff])[○＊\*●]([\u4e00-\u9fff])", quote):
+        lbl = m.group(0)
+        if lbl not in seen_labels:
+            seen_labels.add(lbl)
+            s, g = m.group(1), m.group(2)
+            elements.append((lbl, rf"{s}[○＊\*●\u4e00-\u9fff]{{1,2}}{g}"))
+
+    # 2. Charges, claims, outcomes
+    for pat in _FACT_CHARGE_PATTERNS:
+        m = re.search(pat, quote)
+        if m:
+            lbl = m.group(0)
+            if lbl not in seen_labels:
+                seen_labels.add(lbl)
+                # Normalize '犯詐欺取財罪' vs '詐欺取財'
+                core = lbl.replace("三人以上共同犯", "三人以上共同").replace("幫助犯", "幫助")
+                elements.append((lbl, re.escape(core).replace("三人以上共同", "三人以上共同犯?")))
+
+    # 3. Amounts (e.g. 312萬元, 300元)
+    for m in re.finditer(r"(\d+(?:,\d{3})*)\s*(萬?元)", quote):
+        num_raw = m.group(1).replace(",", "")
+        unit = m.group(2)
+        lbl = f"{num_raw}{unit}"
+        if lbl not in seen_labels:
+            seen_labels.add(lbl)
+            if unit == "萬元":
+                full_num = f"{int(num_raw) * 10000:,}"
+                elements.append((lbl, rf"(?:{num_raw}萬元|{re.escape(full_num)}元|{int(num_raw)*10000}元)"))
+            else:
+                elements.append((lbl, rf"{num_raw}元"))
+
+    return elements
+
+
+def _extract_fact_target_sections(cited_fulltext: str) -> str:
+    """
+    Rule F-2: Keep 主文, 犯罪事實/事實, and 理由中的認定,
+    filtering out party-allegation blocks (原告主張/被告則以/上訴人主張/辯護人辯稱).
+    """
+    norm = normalize_zh(cited_fulltext)
+    # Remove obvious party-allegation segments between '原告主張'/'上訴人主張' and next '。' or '經查'/'本院'
+    filtered = re.sub(
+        r"(?:原告|上訴人|被告|辯護人)(?:則以|主張|辯稱)[：:][^。]{0,400}。",
+        "。",
+        norm,
+    )
+    return filtered
+
+
+def stepF_verify_fact_support(
+    quote: str,
+    cited_fulltext: str,
+) -> tuple[str, list[str], str | None, str]:
+    """
+    Rules F-1..F-4:
+    Returns (fact_support, missing_elements, note, source_location).
+    """
+    elements = _extract_fact_elements(quote)
+    if not elements:
+        return "unverified", [], None, ""
+
+    target = _extract_fact_target_sections(cited_fulltext)
+    matched: list[str] = []
+    missing: list[str] = []
+    for lbl, pat in elements:
+        if re.search(pat, target):
+            matched.append(lbl)
+        else:
+            missing.append(lbl)
+
+    if not matched:
+        return "not_supported", missing, None, "主文／事實及理由"
+
+    # Rule F-4: Check if quote claims '確定' while cited judgment shows '得上訴'
+    note = None
+    if re.search(r"判決確定|已確定", quote) and re.search(r"得上訴|得提起上訴", target):
+        note = "引文稱確定但原文載明得上訴"
+        return "partial", missing, note, "主文／事實及理由"
+
+    if not missing:
+        return "supported", [], note, "主文／事實及理由"
+    return "partial", missing, note, "主文／事實及理由"
+
+
+# ---------------------------------------------------------------------------
 # End-to-end verification entry point
 # ---------------------------------------------------------------------------
 
@@ -468,19 +671,67 @@ def verify_citation(
     fulltext_provider: Callable[[str, str | None], str | None] | None = None,
     is_indirect_lower: bool = False,
     is_parallel: bool = False,
+    citation_type: str | None = None,
+    paragraph: str = "",
 ) -> VerificationResult:
     """
-    Execute Steps 2-5 of Citation_Verify_Rules.md for a single cited judgment.
+    Execute Steps 0, 2-5 (or Step F for fact/record) of Citation_Verify_Rules.md.
     `quote` should come from `step1_extract_quote(...)`.
     """
+    ctype = citation_type or step0_classify_citation_type(
+        paragraph=paragraph or quote,
+        quote=quote,
+        is_indirect_lower=is_indirect_lower,
+    )
+
+    if ctype == "procedural":
+        return VerificationResult(
+            citation_type="procedural",
+            fact_support=None,
+            fidelity=None,
+            attribution=None,
+            primary_stance="indirect_lower",
+            main_label="原審見解",
+            secondary_label=None,
+        )
+
     text = cited_fulltext or step2_fetch_cited_fulltext(
         case_id=case_id,
         fjud_id=fjud_id,
         fulltext_provider=fulltext_provider,
     )
+
+    if ctype in ("fact", "record"):
+        if not text:
+            return VerificationResult(
+                citation_type=ctype,
+                fact_support="unverified",
+                fidelity=None,
+                attribution=None,
+                primary_stance=FACT_SUPPORT_TO_STANCE["unverified"],
+                main_label="事實援引" if ctype == "fact" else "卷證引用",
+                secondary_label=FACT_SUPPORT_LABELS["unverified"],
+            )
+        fsup, missing_els, note, src_loc = stepF_verify_fact_support(quote, text)
+        return VerificationResult(
+            citation_type=ctype,
+            fact_support=fsup,
+            fidelity=None,
+            attribution=None,
+            primary_stance=FACT_SUPPORT_TO_STANCE[fsup],
+            main_label="事實援引" if ctype == "fact" else "卷證引用",
+            secondary_label=FACT_SUPPORT_LABELS[fsup],
+            missing_clauses=missing_els,
+            omitted_text=note,
+            source_location=src_loc,
+        )
+
+    # doctrine or unknown -> Steps 2-5
     if not text:
         p_stance, m_lbl, s_lbl = step5_merge_stance("unverified", "unknown", is_indirect_lower)
         return VerificationResult(
+            citation_type=ctype,
+            fact_support=None,
             fidelity="unverified",
             attribution="unknown",
             primary_stance=p_stance,
@@ -492,6 +743,8 @@ def verify_citation(
     if fidelity == "not_found":
         p_stance, m_lbl, s_lbl = step5_merge_stance("not_found", "unknown", is_indirect_lower)
         return VerificationResult(
+            citation_type=ctype,
+            fact_support=None,
             fidelity="not_found",
             attribution="unknown",
             primary_stance=p_stance,
@@ -503,6 +756,8 @@ def verify_citation(
     attribution, source_loc = step4_judge_attribution(text, matched_spans)
     p_stance, m_lbl, s_lbl = step5_merge_stance(fidelity, attribution, is_indirect_lower)
     return VerificationResult(
+        citation_type=ctype,
+        fact_support=None,
         fidelity=fidelity,
         attribution=attribution,
         primary_stance=p_stance,

@@ -196,6 +196,74 @@ class TestVerifyCitations(unittest.TestCase):
         self.assertEqual(res.fidelity, "unverified")
         self.assertEqual(res.primary_stance, "unverified")
 
+    def test_step0_four_types_and_step_f(self):
+        from verify_citations import step0_classify_citation_type
+
+        # 0-1 procedural
+        p_proc = "上訴人對於中華民國113年11月15日臺灣桃園地方法院113年度重訴字第164號第一審判決提起上訴"
+        self.assertEqual(step0_classify_citation_type(p_proc, p_proc, is_indirect_lower=True), "procedural")
+
+        # 0-2 doctrine: TPSV-109-台上-201 with 意旨參照 MUST stay doctrine and run verbatim check (-> not_found)
+        p_201 = "⑴按民事訴訟之誠信原則與禁反言法理，當事人於前訴訟程序中所為之實體法律關係主張，受其拘束，不得於後訴訟程序中任意翻異(最高法院109年度台上字第201號判決意旨參照)。"
+        q_201 = step1_extract_quote(p_201, p_201.index("109年度台上字第201號"))
+        res_201 = verify_citation(
+            q_201,
+            "TPSV-109-台上-201",
+            cited_fulltext="原審以：……難認有違禁反言原則，為其判斷基礎。",
+            paragraph=p_201,
+        )
+        self.assertEqual(res_201.citation_type, "doctrine")
+        self.assertEqual(res_201.fidelity, "not_found")
+        self.assertEqual(res_201.primary_stance, "not_found")
+
+        # 0-3 fact (1): TPHV-114-重上-286 -> TYDM-114-審金訴-1411
+        p_1411 = "經李○穎、郭○谷於原法院114年度審金訴字第1411號刑事案件審理中坦認犯三人以上共同犯詐欺取財罪、一般洗錢罪犯行，並經原法院114年度審金訴字第1411號及本院115年度上訴字第514號刑事判決在案"
+        ft_1411 = (
+            "臺灣桃園地方法院刑事判決114年度審金訴字第1411號被告李冠穎郭俊谷"
+            "主文甲○○犯三人以上共同詐欺取財罪，處有期徒刑貳年參月。"
+        )
+        res_1411 = verify_citation(p_1411, "TYDM-114-審金訴-1411", cited_fulltext=ft_1411, paragraph=p_1411)
+        self.assertEqual(res_1411.citation_type, "fact")
+        self.assertIsNone(res_1411.fidelity)
+        self.assertIsNone(res_1411.attribution)
+        self.assertIn(res_1411.fact_support, ("supported", "partial"))
+        self.assertNotEqual(res_1411.primary_stance, "not_found")
+
+        # 0-3 fact (2): TPHV-114-重上-117 -> TPHV-111-上-316
+        p_316 = "經本院111年度上字第316號判決應給付唐○雄如附表編號1、2所示之內容……尚有系爭債權未受償。"
+        ft_316 = (
+            "臺灣高等法院民事判決111年度上字第316號上訴人唐秋雄被上訴人李燦輝"
+            "主文二、被上訴人李燦輝應給付上訴人新臺幣捌萬伍仟陸佰參拾捌元。"
+        )
+        res_316 = verify_citation(p_316, "TPHV-111-上-316", cited_fulltext=ft_316, paragraph=p_316)
+        self.assertEqual(res_316.citation_type, "fact")
+        self.assertEqual(res_316.fact_support, "supported")
+        self.assertEqual(res_316.primary_stance, "aligned")
+
+        # 0-4 record
+        p_rec = "調閱臺灣臺北地方法院110年度訴字第100號卷宗，認該事件筆錄、判決書足資佐證。"
+        res_rec = verify_citation(p_rec, "TPDV-110-訴-100", cited_fulltext=None, paragraph=p_rec)
+        self.assertEqual(res_rec.citation_type, "record")
+        self.assertEqual(res_rec.fact_support, "unverified")
+        self.assertEqual(res_rec.primary_stance, "unverified")
+
+    def test_item15_attribution_counterexamples_you_not_sc_own(self):
+        # Counterexample 1: '又' inside 上訴論旨略以 must NOT be classified as sc_own
+        ft_appeal = (
+            "三、上訴論旨略以：原審未調查證據，顯有違誤。"
+            "又本件契約依民法第71條應屬無效云云，指摘原判決不當。"
+        )
+        res1 = verify_citation("本件契約依民法第71條應屬無效", "TPSV-999-台上-1", cited_fulltext=ft_appeal)
+        self.assertNotEqual(res1.attribution, "sc_own")
+
+        # Counterexample 2: '又' inside 原審……。又……為其判斷之基礎 must NOT be sc_own
+        ft_lower = (
+            "原審認定系爭土地已有通路。"
+            "又本件不構成袋地通行權，為其判斷之基礎。"
+        )
+        res2 = verify_citation("本件不構成袋地通行權", "TPSV-999-台上-2", cited_fulltext=ft_lower)
+        self.assertEqual(res2.attribution, "lower_affirmed")
+
 
 if __name__ == "__main__":
     unittest.main()

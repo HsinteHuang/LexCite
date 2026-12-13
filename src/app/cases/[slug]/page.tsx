@@ -211,7 +211,11 @@ export default async function CaseDetailPage({
                   <ul className="mt-2.5 flex flex-wrap gap-1.5">
                     {items.map((c) => {
                       const secLabel =
-                        c.attribution === "lower_affirmed"
+                        c.citationType === "fact"
+                          ? "事實援引"
+                          : c.citationType === "record"
+                          ? "卷證引用"
+                          : c.attribution === "lower_affirmed"
                           ? "原審見解"
                           : c.attribution === "obiter"
                           ? "附帶說明"
@@ -228,7 +232,9 @@ export default async function CaseDetailPage({
                           {secLabel && (
                             <span
                               className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                c.attribution === "lower_affirmed"
+                                c.citationType === "fact" || c.citationType === "record"
+                                  ? "bg-indigo-100 text-indigo-800"
+                                  : c.attribution === "lower_affirmed"
                                   ? "bg-sky-100 text-sky-800"
                                   : "bg-violet-100 text-violet-800"
                               }`}

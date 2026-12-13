@@ -82,6 +82,8 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
                 stance={citation.primaryStance}
                 attribution={citation.attribution}
                 fidelity={citation.fidelity}
+                citationType={citation.citationType}
+                factSupport={citation.factSupport}
               />
               <span className="rounded bg-slate-200/70 px-2 py-0.5 text-xs font-medium text-slate-700">
                 {citation.caseCategory}
