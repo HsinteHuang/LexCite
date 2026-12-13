@@ -229,6 +229,7 @@ def highlight_cross_page_region(
     underlines_p1: list[tuple[str, str]] | None = None,
     underlines_p2: list[tuple[str, str]] | None = None,
     reason_label: str | None = None,
+    redact_names: list[str] | None = None,
     dpi: int = 200,
 ):
     """Render two consecutive page crops and stitch them vertically."""
@@ -243,6 +244,7 @@ def highlight_cross_page_region(
         reason_label=reason_label,
         highlights=highlights_p1,
         underlines=underlines_p1,
+        redact_names=redact_names,
         out_path=tmp1,
         context_pad_y=45.0,
         dpi=dpi,
@@ -256,6 +258,7 @@ def highlight_cross_page_region(
         reason_label=None,
         highlights=highlights_p2,
         underlines=underlines_p2,
+        redact_names=redact_names,
         out_path=tmp2,
         context_pad_y=45.0,
         dpi=dpi,
