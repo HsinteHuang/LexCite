@@ -97,34 +97,35 @@
   * **歷年判決計量分析（OLAP）**：每月整批新增、歷史幾乎不改、以跨年統計／網路分析為主 → **DuckDB + Parquet / BigQuery** 較傳統資料庫快 10 倍以上、硬碟省 3～5 倍且免顧主機。
   * **未來多人互動系統（OLTP）**：若 LexCite 擴充多使用者帳號、即時線上標註、筆記協作與付費權限等高頻單筆讀寫（ACID）需求 → 另開輕量 **PostgreSQL**（如 Supabase / Neon）管理系統互動小資料，與 30 年判決母體（Parquet / BigQuery）形成現代標準 **OLTP + OLAP 混用架構**。
 
-### 2. 建議的 4 張 Parquet 關聯表（星狀結構，依月包月份分區＋ZSTD 壓縮）
+### 2. 建議的 4 張 Parquet 關聯表（星狀結構，依版本與月包月份分區＋ZSTD 壓縮）
 
-為兼顧 **GCP Cloud Run 記憶體上限** 與 **司法院舊月份重打包（`Update`）覆蓋效率**，採標準 Hive 分層目錄「**`pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`**」，並統一以 `ZSTD` 壓縮與 `jid` 排序：
+為兼顧 **GCP Cloud Run 記憶體上限**、**司法院舊月份重打包（`Update`）覆蓋效率** 與 **抽取規則演進的可重現性**，原始全文表採「`pkg_year=<YYYY>/pkg_month=<YYYYMM>`」分區；而由 `JFULL` 程式抽取的三張衍生表則額外以 **`extractor_version=<ver>`** 分版存放，確保新舊規則互不覆蓋、可並存比對：
 
 ```text
-[1] judgments/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet          （判決主表：1 案 1 列，PK = jid）
-      ├── [2] citation_edges/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet   （引用關係表：1 條引用邊 1 列，FK = source_jid → target_jid）
-      ├── [3] statute_mentions/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet （法條引用表：1 筆法條引用 1 列，FK = jid）
-      └── [4] judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet（全文垂直分割表：1 對 1，PK = jid）
+[1] judgments/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet          （判決主表：1 案 1 列，PK = jid）
+      ├── [2] citation_edges/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet   （引用關係表：1 條引用邊 1 列，FK = source_jid → target_jid）
+      ├── [3] statute_mentions/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet （法條引用表：1 筆法條引用 1 列，FK = jid）
+      └── [4] judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet                       （原始全文表：無損母檔，不依抽取版本分版）
 ```
 
 > [!WARNING]
 > **分區鍵語意提醒（避免誤用）**：
 > * `pkg_year=` 與 `pkg_month=` 代表的是**司法院月包的發布月份**（例如 `pkg_year=2025/pkg_month=202501`），**不是**判決本身的裁判日期 `jdate`（早年月包或 `Update` 重打包皆可能收錄跨年份判決）。
-> * 因此，查詢時若用 `WHERE jdate BETWEEN ...`，**Hive 目錄分區剪枝不會生效**（需靠各 Parquet 內的 `jdate` Min/Max 統計跳過 Row Group）；唯有以 `WHERE pkg_year = ...` 或 `WHERE pkg_month = ...` 篩選月包來源時，才會觸發目錄層級的分區剪枝。
+> * 因此，查詢時若用 `WHERE jdate BETWEEN ...`，**Hive 目錄分區剪枝不會生效**（需靠各 Parquet 內的 `jdate` Min/Max 統計跳過 Row Group）；唯有以 `WHERE extractor_version = ...`、`WHERE pkg_year = ...` 或 `WHERE pkg_month = ...` 篩選時，才會觸發目錄層級的分區剪枝。
 
 > [!TIP]
 > **切檔與轉檔工程設計原則**：
 > 1. **依月包切檔**：司法院重打包某個月（如 `202501_Update1.rar`）時，只需重轉並覆蓋單一 `pkg_year=2025/pkg_month=202501/data.parquet`（約 150～200 MB），不必重讀整年 2～3 GB；查詢時以 `**/*.parquet` 即可跨 30 年全域掃描。
-> 2. **兩段式轉檔**：先將 `.rar` 原始 8 欄無損轉寫為 `judgments_fulltext`（**Step 1**），再由 `judgments_fulltext` 抽取出其餘 3 張結構化分析表（**Step 2**）。日後若優化主文／法條／引用抽取規則，可直接從 `judgments_fulltext` 重算，永遠不需再重拆 369 個 `.rar`。
+> 2. **兩段式轉檔＋規則版本隔離**：先將 `.rar` 原始 8 欄無損轉寫為 `judgments_fulltext`（**Step 1**），再由 `judgments_fulltext` 抽取出其餘 3 張結構化分析表（**Step 2**）。日後改良主文／法條／引用抽取規則時，只需遞增 `extractor_version`（例如 `v1.0.0` → `v2.0.0`）重算 Step 2，舊版結果完整保留供差異比對與論文重現，永遠不需再重拆 369 個 `.rar`。
 
-#### 表 1：`judgments/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（判決主表，不含 `JFULL`）
+#### 表 1：`judgments/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（判決主表，不含 `JFULL`）
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重；跨月全域查詢需經 `judgments_latest` 取最新版） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（如 `202501` 或 `202501_Update1`，供追溯與重打包覆蓋比對） |
 | `ingested_at` | `TIMESTAMP` | 轉檔寫入時間（UTC，供跨月包或 `Update` 版本衝突時依 `pkg_month DESC, ingested_at DESC` 取最新版） |
+| `extractor_version` | `VARCHAR` | 抽取規則版本號（如 `v1.0.0`，亦可由 Hive 分區目錄自動帶出，供新舊規則比對與論文方法論重現） |
 | `court_code` | `VARCHAR` | 法院前 3 碼（如 `TPS`、`TPH`、`TPD`） |
 | `court_name` | `VARCHAR` | 法院中文名稱（如 `最高法院`） |
 | `case_type` | `VARCHAR` | 案類（`民事` / `刑事` / `行政` / `懲戒` / `憲法`） |
@@ -137,23 +138,25 @@
 | `text_len` | `INTEGER` | 判決書全文字元數 |
 | `disposition_snippet` | `VARCHAR` | 截取之主文摘要（供勝敗訴／維持廢棄／量刑分類） |
 
-#### 表 2：`citation_edges/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（引用關係表）
+#### 表 2：`citation_edges/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（引用關係表）
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `source_jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `source_jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
+| `extractor_version` | `VARCHAR` | 抽取規則版本號（如 `v1.0.0`，確保與對應版本的 `judgments`、`statute_mentions` 一致） |
 | `target_case_key` | `VARCHAR` | 被引用案號標準鍵（如 `TPS-112-台上-1663`） |
 | `target_jid` | `VARCHAR` | 經 `jid_index` 反查定位之完整 6 段 `JID`（可為 NULL） |
 | `stance` | `VARCHAR` | 引用立場（`aligned` / `partial` / `indirect_lower` 等，供進階計量） |
 | `occurrence_count` | `INTEGER` | 同一判決內引述次數 |
 
-#### 表 3：`statute_mentions/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（法條引用表）
+#### 表 3：`statute_mentions/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（法條引用表）
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
+| `extractor_version` | `VARCHAR` | 抽取規則版本號（如 `v1.0.0`） |
 | `law_name` | `VARCHAR` | 法規名稱（如 `民法`、`刑法`、`民事訴訟法`） |
 | `article_no` | `VARCHAR` | 條文編號（如 `第184條`、`第276條`） |
 
@@ -167,20 +170,22 @@
 ## 七、DuckDB 本機分析範例（Python）
 
 > [!IMPORTANT]
-> **跨月去重原則**：同一筆 `JID` 可能出現在不同月份的月包（跨月重送／補正），或在 `Update` 流程未覆蓋舊檔時並存。進行全域計量統計時，**一律透過 `judgments_latest` View 查詢**（依 `pkg_month DESC, ingested_at DESC` 取最新版），`citation_edges` 與 `statute_mentions` 亦須以 `jid + source_pkg` 對應 `judgments_latest`，避免重複計算。
+> **跨月去重與版本鎖定原則**：同一筆 `JID` 可能出現在不同月份的月包（跨月重送／補正），或在 `Update` 流程未覆蓋舊檔時並存；且衍生表會隨規則演進並存多個 `extractor_version`。進行全域計量統計時，**一律先指定目標 `extractor_version` 並透過 `judgments_latest` View 查詢**（依 `pkg_month DESC, ingested_at DESC` 取最新版），`citation_edges` 與 `statute_mentions` 亦須以 `jid + source_pkg + extractor_version` 對應，避免重複計算或混入不同規則版本。
 
 ```python
 import os
 import duckdb
 
 PARQUET_DIR = os.environ.get("PARQUET_DIR", "D:/LexCite/parquet").replace("\\", "/")
+EXTRACTOR_VER = "v1.0.0"  # 鎖定論文／分析使用的抽取規則版本
 con = duckdb.connect()
 
-# 0. 建立全域去重 View（依 jid 取最新月包／最新入庫版本）
+# 0. 建立全域去重 View（鎖定 extractor_version，並依 jid 取最新月包／最新入庫版本）
 con.execute(f"""
     CREATE OR REPLACE VIEW judgments_latest AS
     SELECT *
     FROM read_parquet('{PARQUET_DIR}/judgments/**/*.parquet', hive_partitioning=true)
+    WHERE extractor_version = '{EXTRACTOR_VER}'
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY jid
         ORDER BY pkg_month DESC, ingested_at DESC
@@ -201,7 +206,7 @@ df = con.execute("""
 """).df()
 df.to_csv("damage_stats.csv", index=False, encoding="utf-8-sig")
 
-# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」（以 jid + source_pkg 對應最新版本）
+# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」（以 jid + source_pkg + extractor_version 對應）
 top_cited = con.execute(f"""
     SELECT
         e.target_case_key,
@@ -212,6 +217,7 @@ top_cited = con.execute(f"""
     JOIN judgments_latest j
       ON e.source_jid = j.jid
      AND e.source_pkg = j.source_pkg
+     AND e.extractor_version = j.extractor_version
     GROUP BY e.target_case_key
     ORDER BY cited_by_cases DESC
     LIMIT 20
