@@ -323,5 +323,87 @@ class TestVerifyCitations(unittest.TestCase):
         self.assertEqual(res2.attribution, "lower_affirmed")
 
 
+class FactOutcomeTests(unittest.TestCase):
+    first = "TPDM-113-國審訴-1"
+    second = "TPHM-114-國審上重訴-4"
+    split = ("經本院113年度國審訴字第1號判決判處無期徒刑，"
+             "經臺灣高等法院以114年度國審上重訴字第4號判決駁回上訴")
+
+    def test_conviction_and_fatal_abuse_variants(self):
+        order = "主文劉○剴成年人故意對兒童犯凌虐致人於死罪，處無期徒刑。"
+        for charge in ("凌虐致死", "凌虐兒童致死", "凌虐致人於死"):
+            quote = f"劉○剴犯{charge}罪，經刑事判決有罪"
+            self.assertEqual(stepF_verify_fact_support(quote, order)[:2], ("supported", []))
+            self.assertNotEqual(stepF_verify_fact_support(quote, order.replace("致人於死", ""))[0],
+                                "supported")
+        self.assertEqual(stepF_verify_fact_support("經判決有罪", "主文上訴駁回。理由原告主張有罪。")[0],
+                         "not_supported")
+
+    def test_dismissal_must_match_operative_part(self):
+        for quote, order in (("判決駁回其上訴", "上訴駁回"), ("判決駁回原告之訴", "原告之訴駁回")):
+            self.assertEqual(stepF_verify_fact_support(quote, "主文" + order)[0], "supported")
+        self.assertNotEqual(stepF_verify_fact_support("駁回上訴", "主文原告之訴駁回。理由應駁回上訴。")[0],
+                            "supported")
+
+    def test_separate_result_per_docket(self):
+        for cid, order in ((self.first, "主文處無期徒刑。"), (self.second, "主文上訴駁回。")):
+            res = verify_citation(self.split, cid, cited_fulltext=order)
+            self.assertEqual((res.fact_support, res.missing_clauses), ("supported", []))
+        self.assertEqual(verify_citation(self.split, self.first, cited_fulltext="主文無罪。").fact_support,
+                         "not_supported")
+        self.assertEqual(verify_citation(self.split, self.second, cited_fulltext="主文處無期徒刑。").fact_support,
+                         "not_supported")
+
+    def test_finality_belongs_to_one_case(self):
+        quote = self.split.replace("判處無期徒刑", "判處無期徒刑已確定")
+        self.assertEqual(stepF_verify_fact_support(quote, "主文處無期徒刑。", case_id=self.first)[2],
+                         "確定與否未查證")
+        self.assertIsNone(stepF_verify_fact_support(quote, "主文上訴駁回。", case_id=self.second)[2])
+
+    def test_shared_predicate_and_bracket_boundary(self):
+        quote = "劉○萱（經本院113年度國審訴字第1號、臺灣高等法院114年度國審上重訴字第4號刑事判決有罪）另應給付300元"
+        for cid in (self.first, self.second):
+            result = verify_citation(quote, cid, cited_fulltext="主文劉○萱犯傷害罪，處拘役十日。")
+            self.assertEqual(result.fact_support, "supported")
+            self.assertEqual(verify_citation(quote, cid, cited_fulltext="主文劉○萱無罪。").fact_support,
+                             "not_supported")
+
+    def test_parser_with_parenthetical_dockets(self):
+        from fetch_and_parse import extract_citations
+
+        def provider(cid, _):
+            return "主文處無期徒刑。" if "113" in cid else "主文上訴駁回。"
+
+        for text in (self.split, "另案（" + self.split + "）"):
+            refs = extract_citations(text, "無", "臺灣臺北地方法院", "刑事", provider)
+            self.assertEqual([(r["court"], r["factSupport"]) for r in refs],
+                             [("臺灣臺北地方法院", "supported"), ("臺灣高等法院", "supported")])
+
+    def test_appeal_dismissal_requires_conviction_evidence(self):
+        quote = "經判決有罪"
+        text = "主文上訴駁回。理由原判決認被告犯竊盜罪，處有期徒刑一年。"
+        self.assertEqual(stepF_verify_fact_support(quote, text)[0], "supported")
+        self.assertNotEqual(stepF_verify_fact_support(quote, text.replace("原判決", "起訴書"))[0],
+                            "supported")
+
+    def test_ambiguous_and_repeated_dockets(self):
+        self.assertEqual(stepF_verify_fact_support(self.split, "主文上訴駁回。")[0], "unverified")
+        text = "經本院113年度國審訴字第1號案件審理中坦認犯竊盜罪，並" + self.split
+        result = stepF_verify_fact_support(text, "主文上訴駁回。理由經查犯竊盜罪。", case_id=self.second)
+        self.assertEqual(result[:2], ("supported", []))
+
+    def test_sentence_and_finality_do_not_leak(self):
+        text = self.split.replace("無期徒刑", "有期徒刑三年確定")
+        self.assertEqual(stepF_verify_fact_support(text, "主文李○穎犯竊盜罪，處有期徒刑三年。",
+                                                 case_id=self.first)[2], "確定與否未查證")
+        self.assertEqual(stepF_verify_fact_support(text, "主文上訴駁回。",
+                                                 case_id=self.second)[:3], ("supported", [], None))
+
+    def test_findings_resume_after_appeal_arguments(self):
+        text = "主文上訴駁回。理由二、上訴意旨略以犯傷害罪。三、新舊法比較：本案被告所犯一般洗錢罪。"
+        self.assertEqual(stepF_verify_fact_support("一般洗錢罪", text)[0], "supported")
+        self.assertEqual(stepF_verify_fact_support("傷害罪", text)[0], "not_supported")
+
+
 if __name__ == "__main__":
     unittest.main()
