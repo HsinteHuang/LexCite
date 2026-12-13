@@ -159,7 +159,7 @@
 
 #### 表 4：`judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（全文表，垂直分割）
 * **欄位**：`jid`（PK）、`jfull`（`VARCHAR` 完整全文）、`jpdf`（`VARCHAR` 司法院 PDF 網址）。
-* **寫入最佳化**：轉檔寫出時先 **`ORDER BY jid`**，並設定 **`COMPRESSION ZSTD`** 與較小的 **`ROW_GROUP_SIZE 10000`**（預設 122,880 列對長文過大）。如此 `process_gdrive_queue.py` 查單筆 `JID` 時可透過 Row Group Min/Max 剪枝，僅解壓約 1～2 MB 區塊即可秒取全文。
+* **寫入最佳化**：轉檔寫出時先 **`ORDER BY jid`**，並設定 **`COMPRESSION ZSTD`** 與較小的 **`ROW_GROUP_SIZE 10000`**（預設 122,880 列對長文過大）。如此 `process_gdrive_queue.py` 查單筆 `JID` 時可透過 Row Group Min/Max 剪枝，僅需讀取約 20～30 MB 壓縮區塊（單月檔約 1/10；解壓至記憶體約 120～150 MB）即可取得全文。
 * 平常跑計量分析完全不碰此表；僅在需要全文檢索、單案建圖或送 **Gemini API** 抽取新變數時依 `jid` 精準讀取，可無損取代 `.rar` 作為免解壓母檔。
 
 ---
