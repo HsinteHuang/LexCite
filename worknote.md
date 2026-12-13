@@ -517,3 +517,19 @@ with tempfile.TemporaryDirectory() as tmp:
 * **P7**　同檔第 656、849 行附近。遇代號或身分代稱時，無法對應的姓名不列入缺漏，註記「被引裁判以代號呈現，姓名未核對」。不依當事人欄順序推定身分。只有姓名可查而無法核對時維持 `unverified`，其他要素的缺漏、主文矛盾及確定狀態註記仍保留。`src/components/CitationModal.tsx` 第 142、154 行附近將事實核對備註與見解引用省略內容分開標示。
 * **測試**　`scripts/tests/test_verify_citations.py` 第 411 行起新增 9 項，更新第 316、1411 號測試預期，原文未改。`python -B -m unittest discover scripts/tests` 35 項通過。另實跑 13 種罪名兩兩對照、具名與代號兩種主文共 338 組，以及撤銷／廢棄 16 組，均符合預期。專案外以 HEAD 加本次彈窗變更執行 npm ci、tsc --noEmit、npm run build 通過，另以 React 靜態渲染檢查兩類備註標題。
 * **[七案差異及抽查表](reports/citation_reverify_2026-12-13.md)**　按每筆首處引文重跑，44 筆逐列比對，13 筆主標示與案件 JSON 不同。11 筆事實援引之可查要素相符，其中 4 筆共 6 個姓名未核對。逐筆核對 4 筆姓名註記與 7 筆見解部分支持的原文摘錄。臺南八筆 8/8。未另判其餘出現位置。新罪名、混合主文、跨段代號與身分歸屬仍需人工抽查。
+
+### 第三批第四次複核（2026-12-13，第 14 項，`be5dc7f`）
+
+* **實測方式**：`python -m unittest discover scripts/tests` 35 項 `OK`；以 8 組正反案例探測。
+
+| 項目 | 複核結果 | 備註 |
+| :--- | :--- | :--- |
+| 14 | ✅ 通過（結案） | P6 ✅：罪名不同（凌虐兒童致死對傷害）、「駁回上訴」對主文全部撤銷改判無罪，皆 `not_supported`；只撤銷刑之部分維持 `partial` 並註明。P7 ✅：主文以代號呈現且其餘要素相符 → `supported`，註「被引裁判以代號呈現，姓名未核對」；代號但罪名不同 → `not_supported`。先前 P3（無罪）、P4（有罪）結果不變，無退化。 |
+
+* **寫回 JSON**：差異報告 `reports/citation_reverify_2026-12-13.md` 有 13 筆主標示與現行案件 JSON 不同。**使用者已於 2026-12-13 同意寫回**，交由實作者執行：
+  * 以 `be5dc7f` 的程式重跑後寫回 7 件案件 JSON 的 `citationType`、`factSupport`、`fidelity`、`attribution`、`primaryStance`、`missingClauses` 與備註，結果須與報告一致。
+  * 寫回前後各跑一次去識別化檢查（`AGENTS.md` 第一節），備註與原文摘錄不得出現未遮蔽的姓名或機構名稱。
+  * 前端於專案外執行 `npm run build` 確認可建置；push 後網站會自動部署。
+  * 於處理回覆列出實際寫回的筆數、與報告不一致之處（應為 0）及 commit hash，交複核者驗證。
+* **第三批剩餘**：第 16 項（移除法遵）、第 17 項（每日同步）、第 18 項（監控）尚未開始；第 16 項須先於第 17 項上線。
+
