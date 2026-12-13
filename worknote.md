@@ -401,10 +401,11 @@ with tempfile.TemporaryDirectory() as tmp:
   * 寫入 `deletion_log`（不含裁判內容）。
   * **上線前**：對現有 7 件案件本身及其全部引用跑一次 `JDoc` 檢查是否仍公開（須於 00:00～06:00 執行），結果列入回覆。
 * **驗收標準**：有模擬「查無資料」與 `Delete-Infor` 的測試；現有案件的公開狀態檢查結果已回報；若有已移除者，**先回報使用者，不要自行下架**。
-* **處理回覆**：已完成刪除與不公開法遵處理程式與模擬測試（尚未 commit／push，且尚待於 00:00～06:00 CST 執行線上 `JDoc` 公開狀態檢查）。
-  * 新增 `scripts/process_deletions.py`：支援 `JDoc`「查無資料」偵測（`detect_jdoc_removal`）與月包 `Delete-Infor` 解析（`parse_delete_infor_text`／`parse_delete_infor_file`，涵蓋純文字、CSV、JSON、`.zip`/`.rar`/`.7z`）；針對移除 `jid` 執行全文／衍生資料清除與墓碑紀錄（`remove_from_data_store`）、`jid_index` 移除（`remove_from_jid_index`）、網站案件頁與截圖下架（`remove_case_page_and_screenshots`，須顯式傳入 `--apply` 才執行）、他案 `citations[]` 保留字號並移除 `fjudUrl`/`fjudPdfUrl`/`localSlug`/`omittedText`/`sourceLocation`/摘錄（`redact_citation_references`），以及不含裁判內容的 `deletion_log.jsonl`（`append_deletion_log`）。
-  * 新增 `--check-cases` 唯讀檢查模式（`check_cases_via_jdoc`，絕不自動下架）與 `.github/workflows/check-jdoc-public.yml`（排程台灣時間每日 01:00 執行或手動觸發），供於 00:00～06:00 CST 檢查站內 7 件案件及其引用之公開狀態。
-  * 新增測試 `scripts/tests/test_process_deletions.py`（4 項，涵蓋模擬 `JDoc`「查無資料」與不自動下架、`Delete-Infor` 多格式解析、dry-run 與 `--apply` 端對端刪除／遮蔽／`deletion_log` 驗證）；`python3 -B -m unittest discover -v scripts/tests` 全數通過。
+* **處理回覆**：已完成刪除與不公開法遵處理程式、D1～D5 修正與模擬測試（勾選框暫維持 `[ ]`，待您於 Cloud Shell 執行一次性設定並於臺灣時間 00:00～06:00 觸發 `lexcite-jdoc-check` 回報 7 件案件公開狀態後再結案）。
+  * **D1（URL 解析比對）**：`scripts/process_deletions.py` 的 `redact_citation_references()` 與 `remove_case_page_and_screenshots()` 改以 `extract_jid_from_fjud_url()`（先 `unquote` 再正規化）解析 `fjudUrl` 後進行 JID 比對，取代原先的字串包含比對。已於 `scripts/tests/test_process_deletions.py` 新增小寫編碼、大寫編碼、逗號未編碼與案件頁缺 `fjudId` 四種測試，並以全站 34 個被引 `jid` 執行 `redact_citation_references(apply=False)` dry-run，**34／34 全數比對命中**。
+  * **D2／D4（改由 GCP `asia-east1` 執行與日誌隱私）**：更新 `Dockerfile` 納入 `scripts/process_deletions.py` 與 `src/data/cases/`；改寫 `.github/workflows/check-jdoc-public.yml` 於每日臺灣時間 `00:30`（`16:30 UTC`）透過 Workload Identity Federation（`GCP_WIF_PROVIDER`／`GCP_WIF_SERVICE_ACCOUNT`）觸發 `gcloud run jobs execute lexcite-jdoc-check --region asia-east1 --wait`，GitHub Actions 公開日誌僅顯示成功／失敗，不印出 `removed` 或 `errors` 清單；已於 `GCP_AUTO.md` 第六節提供 Cloud Shell 一次性設定指令（未自行建立雲端資源），並同步更新 `README.md` 變數與檔案清冊。
+  * **D3（服務時段與節流）**：`check_cases_via_jdoc()` 於臺灣時間 06:00～24:00 預設拒絕執行（可加 `--force` 供測試），且每筆 `JDoc` 呼叫間隔至少 `0.5` 秒。
+  * **測試**：`python3 -B -m unittest -v scripts/tests/test_process_deletions.py` **6／6 全數通過**。
 
 ---
 

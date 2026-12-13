@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, asdict
@@ -315,7 +316,8 @@ def remove_case_page_and_screenshots(
             data = json.loads(case_file.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             continue
-        file_jid = normalize_jid(str(data.get("fjudId") or ""))
+        raw_jid = str(data.get("fjudId") or "").strip()
+        file_jid = normalize_jid(raw_jid) if is_valid_jid(raw_jid) else (extract_jid_from_fjud_url(str(data.get("fjudUrl") or "")) or "")
         if file_jid == norm:
             slug = str(data.get("slug") or case_file.stem)
             shot_dir = screenshots_dir / slug
@@ -343,7 +345,6 @@ def redact_citation_references(
     `omittedText`, `sourceLocation`, and transcribed `summary`.
     """
     norm = normalize_jid(jid)
-    encoded_norm = urllib.parse.quote(norm, safe="")
     actions: list[str] = []
     if not cases_dir.exists():
         return actions
@@ -356,9 +357,11 @@ def redact_citation_references(
 
         changed = False
         for cit in data.get("citations", []):
-            cit_jid = normalize_jid(str(cit.get("fjudId") or ""))
+            raw_cit_jid = str(cit.get("fjudId") or "").strip()
+            cit_jid = normalize_jid(raw_cit_jid) if is_valid_jid(raw_cit_jid) else ""
             cit_url = str(cit.get("fjudUrl") or "")
-            matches = cit_jid == norm or norm in cit_url or encoded_norm in cit_url
+            url_jid = extract_jid_from_fjud_url(cit_url) or ""
+            matches = (cit_jid == norm) or (url_jid == norm)
             if not matches:
                 continue
 
@@ -512,11 +515,23 @@ def check_cases_via_jdoc(
     cases_dir: pathlib.Path,
     auth_fn: Callable[[], str] | None = None,
     jdoc_fn: Callable[[str, str], dict] | None = None,
+    now_cst: datetime | None = None,
+    force: bool = False,
+    throttle_seconds: float = 0.5,
 ) -> dict:
     """
     Check public status of all 7 cases and their cited JIDs via JDoc API.
+    Enforces 00:00-06:00 CST service window unless `force=True`, and throttles
+    requests by `throttle_seconds` (>= 0.5s in production).
     Never modifies or deletes any site files.
     """
+    current_cst = now_cst or datetime.now(CST)
+    if not force and not (0 <= current_cst.hour < 6):
+        raise RuntimeError(
+            f"JDoc API is only available 00:00-06:00 CST (current: {current_cst.strftime('%H:%M')} CST). "
+            "Use --force to override for testing."
+        )
+
     items = collect_site_jids(cases_dir)
     if auth_fn is None:
         user = (
@@ -542,7 +557,9 @@ def check_cases_via_jdoc(
     removed_list: list[dict] = []
     error_list: list[dict] = []
 
-    for item in items:
+    for idx, item in enumerate(items):
+        if idx > 0 and throttle_seconds > 0:
+            time.sleep(throttle_seconds)
         jid = item["jid"]
         try:
             resp = call_jdoc(token, jid)
@@ -571,6 +588,7 @@ def check_cases_via_jdoc(
 def main() -> int:
     parser = argparse.ArgumentParser(description="LexCite removal & non-disclosure compliance processor.")
     parser.add_argument("--check-cases", action="store_true", help="Check public status of all site cases & citations via JDoc (00:00-06:00 CST).")
+    parser.add_argument("--force", action="store_true", help="Bypass 00:00-06:00 CST service window check (for testing).")
     parser.add_argument("--delete-infor", type=pathlib.Path, help="Path to a Delete-Infor file (.txt/.csv/.json/.zip/.rar/.7z).")
     parser.add_argument("--jids", nargs="*", default=[], help="Explicitly removed JIDs to process.")
     parser.add_argument("--cases-dir", type=pathlib.Path, default=pathlib.Path("src/data/cases"))
@@ -582,7 +600,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.check_cases:
-        report = check_cases_via_jdoc(args.cases_dir)
+        report = check_cases_via_jdoc(args.cases_dir, force=args.force)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if report["removed_count"] == 0 and report["error_count"] == 0 else 2
 

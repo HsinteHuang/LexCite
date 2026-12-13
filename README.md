@@ -196,7 +196,7 @@ npm run build  # 產出靜態檔案至 ./out
 1. **GitHub Pages**：`Settings → Pages → Source` 選 **GitHub Actions**。
 2. **Fine-grained PAT（`GH_PUSH_TOKEN`）**：於個人 GitHub `Developer settings → Fine-grained tokens` 建立僅授權 `HsinteHuang/LexCite` 之 **`Contents: Read and write`** Token，存入 GCP Secret Manager。
 3. **Actions Variables / Secrets**（`Settings → Secrets and variables → Actions`）：
-   * **Variable**：`NEXT_PUBLIC_GAS_QUEUE_URL`（GAS Web App 網址）。
+   * **Variable**：`NEXT_PUBLIC_GAS_QUEUE_URL`（GAS Web App 網址）、`GCP_WIF_PROVIDER`、`GCP_WIF_SERVICE_ACCOUNT`（GitHub Actions WIF 免金鑰觸發 GCP Cloud Run）。
    * **Secrets**：`GAS_ADMIN_KEY`、`GDRIVE_FOLDER_ID`、`GDRIVE_SERVICE_ACCOUNT_JSON`（或 `GDRIVE_OAUTH_JSON`）、`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
 
 ### 5. 金鑰與設定對照總表
@@ -208,6 +208,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `GDRIVE_OAUTH_JSON` | GCP OAuth 用戶端 + `--auth` | GCP Secret Manager（可選存 GitHub Secrets） | 以個人 Google One 配額讀寫 Drive |
 | `GDRIVE_SERVICE_ACCOUNT_JSON` | GCP 服務帳戶金鑰 | GitHub Secrets | GitHub Actions 讀取 Google Drive `.rar` |
 | `NEXT_PUBLIC_GAS_QUEUE_URL` | GAS Web App 部署 | GitHub Variables / GCP Env | 前端與背景讀寫佇列入口網址 |
+| `GCP_WIF_PROVIDER` / `GCP_WIF_SERVICE_ACCOUNT` | GCP Workload Identity Federation | GitHub Variables | `.github/workflows/check-jdoc-public.yml` 免金鑰觸發 `lexcite-jdoc-check` |
 | `ADMIN_KEY` / `GAS_ADMIN_KEY` | 自訂高強度密碼 | GAS 指令碼屬性 / GitHub Secrets / GCP Secret Manager | 保護 `mark_graphed` / `mark_done` 等狀態更新 |
 | `CLASP_RC_JSON` | `clasp login` (`~/.clasprc.json`) | GitHub Secrets | GitHub Actions 自動部署 GAS |
 | `GAS_SCRIPT_ID` / `GAS_DEPLOYMENT_ID` | GAS 專案設定與部署管理 | GitHub Secrets | 固定更新同一個 GAS Web App |
@@ -295,6 +296,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `scripts/gdrive_inventory.py` | 唯讀 Google Drive 容量盤點腳本，統計壓縮月包總數、年份容量與缺漏月份，並推估 BigQuery 儲存月費。 |
 | `scripts/build_jid_index.py` | 增量年度 JID 索引建置腳本，以 `lsar` 讀取 `.rar` 內部檔名（不解壓）產出按民國年分檔之 `<year>.txt.gz`，支援 Google Drive `jid_index/` 與 GitHub Release 自動備援。 |
 | `scripts/resolve_citation_urls.py` | 引用判決連結解析器，依站內案件與輕量年度 JID 索引自動回填各引用判決之精準 `fjudId`、`fjudUrl`（`data.aspx?ty=JD&id=...`）、`rocDate` 與 `localSlug`。 |
+| `scripts/process_deletions.py` | 移除與不公開裁判法遵處理器，支援 `JDoc`「查無資料」與 `Delete-Infor` 解析、他案引用去連結與摘錄遮蔽、`jid_index` 刪除、`deletion_log` 寫入及夜間 `--check-cases` 唯讀檢查。 |
 | `scripts/requirements.txt` | Python 腳本相依套件清單（`google-api-python-client`、`google-auth`、`pymupdf`、`pillow`）。 |
 | `scripts/run_opendata_sync.bat` | Windows 工作排程器用批次檔，設定 UTF-8 編碼後執行 `opendata_sync.py` 並將輸出寫入 `scripts/sync.log`。 |
 

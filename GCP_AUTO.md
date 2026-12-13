@@ -6,9 +6,10 @@
 
 ## 一、現行架構與自動化需求
 
-目前 LexCite 在 GCP 端部署了兩個共用同一個 `Dockerfile` 的 Cloud Run Jobs：
+目前 LexCite 在 GCP 端部署了共用同一個 `Dockerfile` 的 Cloud Run Jobs：
 1. **`lexcite-opendata-sync`**：使用預設 `CMD ["python3", "opendata_sync.py"]`，由 Cloud Scheduler 每月 20 日 04:00 執行。
 2. **`lexcite-night-queue`**：覆寫 `--command python3 --args cloudrun_queue.py`，由 Cloud Scheduler 每日凌晨 02:00 執行。
+3. **`lexcite-jdoc-check`**：覆寫 `--command python3 --args -B,scripts/process_deletions.py,--check-cases`，由 GitHub Actions（`.github/workflows/check-jdoc-public.yml`）於每日 00:30 透過 WIF 觸發執行，檢查站內案件與引用是否仍公開（完整報告僅留存於 GCP Cloud Run 私有日誌，不印出於公開 Actions log）。
 
 當 `Dockerfile`、`scripts/requirements.txt` 或 `scripts/*.py` 異動時，過去需手動進入 Cloud Shell 執行 `gcloud run jobs deploy --source .`，並在更新後手動清理 Artifact Registry 舊 digest 以維持在每月 **0.5 GB 免費額度**內。透過 GitHub 觸發自動化部署，即可比照 `.github/workflows/deploy-gas.yml` 的體驗，推送程式碼後自動完成映像檔更新與清理。
 
@@ -68,3 +69,62 @@
 2. **實作交付物**（選定方案一後）：
    * 新增 `.github/workflows/deploy-cloudrun.yml`（含路徑過濾、單次 `docker build`/`push`、更新雙 Cloud Run Jobs、清理舊映像檔 digest 及保留近 5 筆執行紀錄）。
    * 整理可於 Cloud Shell 一鍵執行的 GCP IAM / WIF 初始化指令，並將新檔案與 Secrets 補登至 `README.md`。
+
+---
+
+## 六、`lexcite-jdoc-check` 與 WIF 一次性 Cloud Shell 設定指令
+
+> 以下指令請由**專案擁有者於 GCP Cloud Shell 執行一次**（請先替換 `PROJECT_ID` 與 `REPO` 為實際值）：
+
+```bash
+export PROJECT_ID="lexcite"
+export REGION="asia-east1"
+export REPO="HsinteHuang/LexCite"
+export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)")
+
+# 1. 建立供 GitHub Actions 使用的服務帳戶（最小權限：僅執行 Cloud Run Jobs）
+gcloud iam service-accounts create github-jdoc-runner \
+  --project="$PROJECT_ID" \
+  --display-name="GitHub Actions JDoc Check Runner"
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:github-jdoc-runner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --role="roles/run.developer"
+
+# 2. 建立 Workload Identity Pool 與 GitHub OIDC Provider（若已存在可跳過建立）
+gcloud iam workload-identity-pools create github-pool \
+  --project="$PROJECT_ID" \
+  --location="global" \
+  --display-name="GitHub Actions Pool"
+
+gcloud iam workload-identity-pools providers create-oidc github-provider \
+  --project="$PROJECT_ID" \
+  --location="global" \
+  --workload-identity-pool="github-pool" \
+  --display-name="GitHub OIDC Provider" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository == '${REPO}'" \
+  --issuer-uri="https://token.actions.githubusercontent.com"
+
+# 3. 綁定此 GitHub Repo 允許模擬 github-jdoc-runner
+gcloud iam service-accounts add-iam-policy-binding \
+  "github-jdoc-runner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --project="$PROJECT_ID" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-pool/attribute.repository/${REPO}"
+
+# 4. 印出需填入 GitHub Repository Variables 的兩個值（GCP_WIF_PROVIDER / GCP_WIF_SERVICE_ACCOUNT）
+echo "GCP_WIF_PROVIDER=projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+echo "GCP_WIF_SERVICE_ACCOUNT=github-jdoc-runner@${PROJECT_ID}.iam.gserviceaccount.com"
+
+# 5. 建立 Cloud Run Job（於 repo 根目錄執行，沿用 Dockerfile 與 Secret Manager 帳密）
+gcloud run jobs deploy lexcite-jdoc-check \
+  --project="$PROJECT_ID" \
+  --region="$REGION" \
+  --source=. \
+  --command="python3" \
+  --args="-B,scripts/process_deletions.py,--check-cases" \
+  --set-secrets="OPENDATA_USER=OPENDATA_USER:latest,OPENDATA_PWD=OPENDATA_PWD:latest" \
+  --max-retries=0 \
+  --task-timeout=15m
+```

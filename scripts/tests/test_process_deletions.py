@@ -6,11 +6,15 @@ import tempfile
 import unittest
 import zipfile
 
+from datetime import datetime
+from unittest.mock import patch
+
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from process_deletions import (
+    CST,
     REDACTED_SUMMARY_NOTICE,
     DeletionRecord,
     apply_deletion_records,
@@ -19,6 +23,8 @@ from process_deletions import (
     detect_jdoc_removal,
     parse_delete_infor_file,
     parse_delete_infor_text,
+    redact_citation_references,
+    remove_case_page_and_screenshots,
 )
 
 
@@ -64,7 +70,9 @@ class TestProcessDeletions(unittest.TestCase):
                     return {"error": "查無資料，本裁判可能未公開或已從系統移除"}
                 return {"JID": jid, "JFULLX": {"JFULLCONTENT": "ok"}}
 
-            report = check_cases_via_jdoc(cases_dir, auth_fn=fake_auth, jdoc_fn=fake_jdoc)
+            report = check_cases_via_jdoc(
+                cases_dir, auth_fn=fake_auth, jdoc_fn=fake_jdoc, force=True, throttle_seconds=0.0
+            )
             self.assertEqual(report["total"], 2)
             self.assertEqual(report["public_count"], 1)
             self.assertEqual(report["removed_count"], 1)
@@ -214,6 +222,98 @@ class TestProcessDeletions(unittest.TestCase):
         case_items = [x for x in items if x["role"] == "case"]
         self.assertEqual(len(case_items), 7)
         self.assertGreater(len(items), 30)
+
+    def test_d1_url_jid_matching_and_repo_34_citations(self):
+        target_jid = "TYDM,114,審金訴,1411,20250627,1"
+        url_variants = [
+            "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TYDM%2c114%2c%e5%af%a9%e9%87%91%e8%a8%b4%2c1411%2c20250627%2c1",
+            "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TYDM%2C114%2C%E5%AF%A9%E9%87%91%E8%A8%B4%2C1411%2C20250627%2C1",
+            "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TYDM,114,審金訴,1411,20250627,1",
+        ]
+        for idx, url in enumerate(url_variants):
+            with tempfile.TemporaryDirectory() as tmp:
+                cases_dir = pathlib.Path(tmp) / "cases"
+                shots_dir = pathlib.Path(tmp) / "screenshots"
+                cases_dir.mkdir()
+                shots_dir.mkdir()
+                # Citing case WITHOUT fjudId on citation, only fjudUrl
+                (cases_dir / f"citing_{idx}.json").write_text(
+                    json.dumps(
+                        {
+                            "slug": f"citing_{idx}",
+                            "fjudId": "TPHV,114,重上,286,20261103,1",
+                            "citations": [
+                                {
+                                    "id": "TYDM-114-審金訴-1411",
+                                    "caseNumber": "臺灣桃園地方法院 114 年度審金訴字第 1411 號",
+                                    "summary": "應移除之摘錄",
+                                    "fjudUrl": url,
+                                    "fjudPdfUrl": None,
+                                }
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+                # Case page itself WITHOUT fjudId, only fjudUrl
+                (cases_dir / f"self_{idx}.json").write_text(
+                    json.dumps({"slug": f"self_{idx}", "fjudUrl": url}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                acts_red = redact_citation_references(target_jid, cases_dir, apply=False)
+                self.assertEqual(acts_red, [f"would_redact_citations_in:citing_{idx}.json"])
+                acts_del = remove_case_page_and_screenshots(target_jid, cases_dir, shots_dir, apply=False)
+                self.assertEqual(acts_del, [f"would_delete_case:self_{idx}.json"])
+
+        # Dry-run across all cited JIDs in repo's src/data/cases/
+        repo_cases = SCRIPTS_DIR.parent / "src" / "data" / "cases"
+        cited_jids = [x["jid"] for x in collect_site_jids(repo_cases) if x["role"] == "citation"]
+        self.assertGreaterEqual(len(cited_jids), 34)
+        matched = 0
+        for cjid in cited_jids:
+            if redact_citation_references(cjid, repo_cases, apply=False):
+                matched += 1
+        self.assertEqual(matched, len(cited_jids))
+
+    def test_d3_service_window_and_throttling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_dir = pathlib.Path(tmp) / "cases"
+            cases_dir.mkdir()
+            (cases_dir / "a.json").write_text(
+                json.dumps(
+                    {
+                        "slug": "a",
+                        "fjudId": "TPDM,114,訴,51,20260416,2",
+                        "citations": [{"id": "c1", "fjudId": "TPSM,110,台上,183,20211215,1"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            outside = datetime(2026, 12, 13, 14, 0, tzinfo=CST)
+            inside = datetime(2026, 12, 13, 2, 30, tzinfo=CST)
+
+            with self.assertRaises(RuntimeError):
+                check_cases_via_jdoc(
+                    cases_dir,
+                    auth_fn=lambda: "T",
+                    jdoc_fn=lambda _t, j: {"JID": j},
+                    now_cst=outside,
+                    force=False,
+                    throttle_seconds=0.0,
+                )
+
+            with patch("process_deletions.time.sleep") as mock_sleep:
+                rep = check_cases_via_jdoc(
+                    cases_dir,
+                    auth_fn=lambda: "T",
+                    jdoc_fn=lambda _t, j: {"JID": j},
+                    now_cst=inside,
+                    force=False,
+                    throttle_seconds=0.5,
+                )
+            self.assertEqual(rep["public_count"], 2)
+            mock_sleep.assert_called_once_with(0.5)
 
 
 if __name__ == "__main__":

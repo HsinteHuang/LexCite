@@ -1,29 +1,30 @@
-name: Check JDoc Public Status (00:00-06:00 CST)
+name: Check JDoc Public Status (via GCP Cloud Run)
 
 on:
   workflow_dispatch:
   schedule:
-    # 01:00 CST (17:00 UTC) daily
-    - cron: "0 17 * * *"
+    # 00:30 CST (16:30 UTC) daily
+    - cron: "30 16 * * *"
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
-  check-jdoc-public:
+  trigger-jdoc-check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python 3.12
-        uses: actions/setup-python@v5
+      - name: Authenticate to GCP via Workload Identity Federation
+        uses: google-github-actions/auth@v2
         with:
-          python-version: "3.12"
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
 
-      - name: Check site cases and citations via JDoc (read-only)
-        env:
-          JUDICIAL_API_USER: ${{ secrets.JUDICIAL_API_USER }}
-          JUDICIAL_API_PASSWORD: ${{ secrets.JUDICIAL_API_PASSWORD }}
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Execute Cloud Run Job (lexcite-jdoc-check in asia-east1)
         run: |
-          python3 -B scripts/process_deletions.py --check-cases
+          echo "Triggering lexcite-jdoc-check in asia-east1..."
+          gcloud run jobs execute lexcite-jdoc-check --region asia-east1 --wait
+          echo "lexcite-jdoc-check completed. Inspect private Cloud Run Job logs in GCP Console for full details."
