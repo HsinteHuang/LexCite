@@ -1,0 +1,184 @@
+# LexCite 司法資料儲存與計量分析架構規劃（DuckDB + Parquet / BigQuery / DB 比較）
+
+本文件整理針對 **台灣司法院 OpenData 歷年裁判書（1996～2026，實測 369 個月包、總容量 `52.43 GB`）** 進行儲存、檢索與司法計量分析（Empirical Legal Analysis）的技術評估與架構設計。
+
+---
+
+## 一、原始資料規模與欄位結構
+
+### 1. 實測資料量級（1996/01 ～ 2026/09）
+* **壓縮月包 `.rar` 總數與容量**：`369` 檔、**`52.43 GB`**（本機 `--verify-dir` 100% 驗證結果）。
+* **解壓後未壓縮 JSON 推估**：約 **315 GB**（單月約 8～15 萬筆，30 年累計約 2,000～2,500 萬筆）。
+* **未來自然成長**：每月約 `+0.27～0.30 GB`（每年約 `+3.3～3.5 GB`）。
+
+### 2. 司法院 OpenData 月包 `.rar` 原始 JSON 欄位（共 8 欄）
+
+| # | 欄位名稱 | 型別 | 意義與範例 |
+| ---: | :--- | :--- | :--- |
+| 1 | `JID` | 字串 | 6 段逗號分隔唯一識別碼（`法院+案類,年度,字別,案號,日期,序號`），例：`TPSV,115,台上,1001,20260902,1` |
+| 2 | `JYEAR` | 字串 | 民國年度，例：`115` |
+| 3 | `JCASE` | 字串 | 字別，例：`台上`、`重上`、`訴` |
+| 4 | `JNO` | 字串 | 案號數字，例：`1001` |
+| 5 | `JDATE` | 字串 | 西元 8 碼裁判日期（`YYYYMMDD`），例：`20260902` |
+| 6 | `JTITLE` | 字串 | 案由，例：`請求損害賠償`、`過失致死` |
+| 7 | `JFULL` | 字串 | 裁判書完整純文字全文（以 `\r\n` 換行，佔總體積 95% 以上） |
+| 8 | `JPDF` | 字串 | 司法院線上 PDF 網址（無電子檔時為空字串；`.rar` 內**不含** PDF 實體檔） |
+
+*(註：司法院夜間單筆 `/JDoc` API 回傳格式略有差異，全文與 PDF 會包在 `JFULLX` 物件內：`JFULLTYPE`、`JFULLCONTENT`、`JFULLPDF`。)*
+
+### 3. 計量分析欄位來源拆解
+* **可直接由 `JID` 前 4 碼拆出**：法院代碼（前 3 碼，如 `TPS`=最高法院）與案件類別（第 4 碼：`V`=民事、`M`=刑事、`A`=行政、`P`=懲戒、`C`=憲法）。
+* **埋在 `JFULL` 全文內、轉檔時需程式抽取**：主文結果（上訴駁回／廢棄／刑度／判賠金額）、引用他案判決字號清單、引用法條清單、法官／合議庭成員、當事人／代理人、字數等。
+
+---
+
+## 二、為什麼不能把 `.rar` 直接全部放入試算表（Google Sheets / Excel）？
+
+1. **單一儲存格字數上限**：Google Sheets 上限 **50,000 字元**、Excel 上限 **32,767 字元**；複雜民刑事判決全文（`JFULL`）動輒超過 5～20 萬字，匯入會直接報錯或截斷。
+2. **總列數／儲存格數上限**：Google Sheets 整份上限 **1,000 萬格**、Excel 單工作表上限 **1,048,576 列**，完全無法容納數千萬筆歷年判決。
+3. **無索引與效能瓶頸**：試算表無法做主鍵與全文索引，且超過數萬筆長文時瀏覽器與 GAS 皆會卡死或逾時。
+* **正確用法**：試算表只適合放 **精選管理總表（不含全文）**，或是放 **經由 DuckDB / BigQuery 計算篩選後的最終統計報表（CSV/XLSX）**。
+
+---
+
+## 三、各式儲存與分析方案完整比較
+
+| 方案 | 每月額外費用 | 能否放全 30 年全文 | 計量分析能力 | 適合場景與限制 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Google Drive `.rar` + `jid_index/`**<br>*(LexCite 現行)* | **NT\$0** | ✅（母檔 52.43 GB ＋索引 ~0.15 GB） | ❌ 無法跨年統計內容 | **最省錢、零維護**；適合依 `JID` 反查連結、每 2 小時自動解析單案圖譜 |
+| **DuckDB + Parquet**<br>*(本機分析首選)* | **NT\$0** | ✅（ZSTD 壓縮約 60～75 GB） | ✅ **極強**（欄式高速多核掃描，比傳統 DB 快 10～50 倍） | 免架伺服器、直接 SQL 查檔案；**可與 GitHub Actions 共用 Google Drive 上的輕量 Parquet** |
+| **GCP BigQuery**<br>*(雲端分析首選)* | 純結構化表 **NT\$0**；<br>含全文約 **NT\$45/月** *(90 天後 Physical 計費)* | ✅（Physical 壓縮約 78.6 GiB） | ✅ **極強**（原生接 Looker Studio / Google Sheets） | 每月免費 10 GiB 儲存 + 1 TiB 查詢；**務必設按月分區＋每日查詢配額上限防爆表** |
+| **MSSQL Express** | **NT\$0** | ❌ 單 DB 上限 **10 GB**（2022 及以前）或 **50 GB**（2025） | ⚠️ 受限 **1.4 GB RAM / 4 核**，大表統計較慢 | SQL Server 2025 Express 僅夠放「不含全文的結構化表」；若熟 MSSQL 建議改裝免費 **Developer Edition**（無上限，限個人研究開發） |
+| **PostgreSQL** | **NT\$0**（開源可商用） | ✅（視本機硬碟） | 中等（列式儲存，硬碟佔用約 Parquet 的 3～5 倍） | 適合**常駐網站後端、多人高併發讀寫、單筆精準查找與頻繁修改** |
+
+### 補充：GCP BigQuery 精準月費試算（依實測 `52.43 GB` 全庫）
+* 採 **Physical 實體壓縮計費**（Time Travel 調為 2 天、歷史月份不修改以享 90 天後半價長期儲存）：
+  * 推估實體壓縮容量：約 `78.6 GiB`（扣每月 10 GiB 免費額度 → 計費 `68.6 GiB`）。
+  * **前 90 天活躍儲存**：約 `$2.75 / 月`（約 **NT\$89 / 月**）。
+  * **90 天後長期儲存**：約 `$1.37 / 月`（約 **NT\$45 / 月**，一年約 NT\$540）。
+* **查詢費避雷**：無論儲存採 Logical 或 Physical，查詢掃描一律以未壓縮 Logical 容量（~315 GiB）計費，切勿對全庫 `JFULL` 反覆執行 `LIKE` 全掃；建議拆成「不含全文的結構化計量表（~5～10 GiB，**月費幾乎 NT\$0**）」與「原始全文表」，並在 GCP Console 設定每日查詢掃描上限（例如 `30 GB / 天`）。
+
+---
+
+## 四、什麼是 DuckDB + Parquet？
+
+* **Parquet（`.parquet`）**：一種**縱向欄式儲存＋高倍壓縮**的開放資料檔案格式。
+  * 與 `.rar`（必須拆箱解壓才能讀）和 `.json`/`.csv`（橫向儲存，查一欄得掃整列全文）不同，Parquet 允許**不解壓直接只讀取 SQL 指定的欄位**（例如只讀 `court`、`jyear`，完全跳過幾十 GB 的 `jfull`）。
+  * 為業界共通標準，Python（pandas / polars）、R、Power BI 與 **GCP BigQuery** 皆原生相容。
+* **DuckDB**：一套**免架伺服器、開源免費**的嵌入式 SQL 分析引擎（可理解為「本機版的 BigQuery」）。
+  * 在 Python 只需 `pip install duckdb`，不用建主機服務、不用先匯入資料庫，即可直接用標準 SQL 查詢整個資料夾的 `.parquet` 檔並匯出 CSV / Excel。
+
+---
+
+## 五、「本機 ↔ GitHub」分流同步架構（DuckDB + Parquet + Google Drive）
+
+由於 GitHub Repo 單檔硬上限 **100 MB**（整體建議 < 1～5 GB），大檔案不可提交進 Git，但可透過 **「程式走 GitHub、資料走 Google Drive」** 達成兩端完全同步且零月費：
+
+```text
+【分析程式碼、SQL 查詢腳本、最終統計圖表 JSON（幾十 KB）】
+    └── 存 GitHub Repo ──▶ 本機 ↔ GitHub 用 git pull / push 同步
+
+【結構化計量資料 parquet_metrics/*.parquet（不含全文，30 年約 2~4 GB）】
+    └── 存 Google Drive ──▶ 本機（電腦版同步）↔ GitHub Actions（用 GDRIVE_OAUTH_JSON 讀取）
+
+【含完整全文資料 parquet_full/*.parquet（含 JFULL，30 年約 60~75 GB）】
+    └── 存本機硬碟 / Google Drive ──▶ 本機 DuckDB 隨時全庫查全文（0 費用、不限次數）
+                                    GitHub Actions 若需讀全文則按年/月單檔載入（受限 Runner ~14 GB 暫存碟）
+```
+
+---
+
+## 六、關聯式資料模型（Star Schema）與 OLTP / OLAP 分工原則
+
+### 1. 是否需要「關聯式」設計？
+需區分 **「關聯式資料模型（拆多張表＋`JOIN`）」** 與 **「傳統關聯資料庫伺服器（MSSQL / PostgreSQL 常駐主機）」** 兩件事：
+* **關聯式多表設計**：**需要且推薦**。DuckDB 與 BigQuery 皆為完整標準 SQL 關聯引擎，直接將多張關聯表存成 `.parquet` 即可執行高速 `JOIN`。
+* **傳統 RDBMS 伺服器（OLTP）**：依操作型態分工：
+  * **歷年判決計量分析（OLAP）**：每月整批新增、歷史幾乎不改、以跨年統計／網路分析為主 → **DuckDB + Parquet / BigQuery** 較傳統資料庫快 10 倍以上、硬碟省 3～5 倍且免顧主機。
+  * **未來多人互動系統（OLTP）**：若 LexCite 擴充多使用者帳號、即時線上標註、筆記協作與付費權限等高頻單筆讀寫（ACID）需求 → 另開輕量 **PostgreSQL**（如 Supabase / Neon）管理系統互動小資料，與 30 年判決母體（Parquet / BigQuery）形成現代標準 **OLTP + OLAP 混用架構**。
+
+### 2. 建議的 4 張 Parquet 關聯表（星狀結構，按年份切檔＋ZSTD 壓縮）
+
+```text
+[1] judgments/<year>.parquet          （判決主表：1 案 1 列，PK = jid）
+      ├── [2] citation_edges/<year>.parquet   （引用關係表：1 條引用邊 1 列，FK = source_jid → target_jid）
+      ├── [3] statute_mentions/<year>.parquet （法條引用表：1 筆法條引用 1 列，FK = jid）
+      └── [4] judgments_fulltext/<year>.parquet（全文垂直分割表：1 對 1，PK = jid）
+```
+
+#### 表 1：`judgments/<year>.parquet`（判決主表，不含 `JFULL`）
+
+| 欄位名稱 | 型別 | 說明 |
+| :--- | :--- | :--- |
+| `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK） |
+| `court_code` | `VARCHAR` | 法院前 3 碼（如 `TPS`、`TPH`、`TPD`） |
+| `court_name` | `VARCHAR` | 法院中文名稱（如 `最高法院`） |
+| `case_type` | `VARCHAR` | 案類（`民事` / `刑事` / `行政` / `懲戒` / `憲法`） |
+| `jyear` | `INTEGER` | 民國年度（如 `115`） |
+| `jcase` | `VARCHAR` | 字別（如 `台上`、`重上`、`訴`） |
+| `jno` | `INTEGER` | 案號數字 |
+| `jdate` | `DATE` | 裁判日期（西元日期型別，方便時間序列統計） |
+| `jtitle` | `VARCHAR` | 案由 |
+| `has_pdf` | `BOOLEAN` | 是否有司法院電子 PDF（`JPDF != ""`） |
+| `text_len` | `INTEGER` | 判決書全文字元數 |
+| `disposition_snippet` | `VARCHAR` | 截取之主文摘要（供勝敗訴／維持廢棄／量刑分類） |
+
+#### 表 2：`citation_edges/<year>.parquet`（引用關係表）
+
+| 欄位名稱 | 型別 | 說明 |
+| :--- | :--- | :--- |
+| `source_jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
+| `target_case_key` | `VARCHAR` | 被引用案號標準鍵（如 `TPS-112-台上-1663`） |
+| `target_jid` | `VARCHAR` | 經 `jid_index` 反查定位之完整 6 段 `JID`（可為 NULL） |
+| `stance` | `VARCHAR` | 引用立場（`aligned` / `partial` / `indirect_lower` 等，供進階計量） |
+| `occurrence_count` | `INTEGER` | 同一判決內引述次數 |
+
+#### 表 3：`statute_mentions/<year>.parquet`（法條引用表）
+
+| 欄位名稱 | 型別 | 說明 |
+| :--- | :--- | :--- |
+| `jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
+| `law_name` | `VARCHAR` | 法規名稱（如 `民法`、`刑法`、`民事訴訟法`） |
+| `article_no` | `VARCHAR` | 條文編號（如 `第184條`、`第276條`） |
+
+#### 表 4：`judgments_fulltext/<year>.parquet`（全文表，垂直分割）
+* 欄位：`jid`（PK）、`jfull`（`VARCHAR` 完整全文）、`jpdf`（`VARCHAR` 司法院 PDF 網址）。
+* 平常跑計量分析完全不碰此表；僅在需要全文檢索或送 **Gemini API** 抽取新變數時依 `jid` 精準讀取，可無損取代 `.rar` 作為免解壓母檔。
+
+---
+
+## 七、DuckDB 本機分析範例（Python）
+
+```python
+import duckdb
+
+# 範例 1：跨 30 年案由與法院件數統計（只讀主表小欄位，秒出結果）
+df = duckdb.sql("""
+    SELECT
+        court_name,
+        jyear,
+        COUNT(*) AS case_count,
+        AVG(text_len) AS avg_chars
+    FROM 'G:/我的雲端硬碟/LexCite/parquet/judgments/*.parquet'
+    WHERE jtitle LIKE '%損害賠償%'
+    GROUP BY court_name, jyear
+    ORDER BY jyear DESC, case_count DESC
+""").df()
+df.to_csv("damage_stats.csv", index=False, encoding="utf-8-sig")
+
+# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」
+top_cited = duckdb.sql("""
+    SELECT
+        e.target_case_key,
+        COUNT(DISTINCT e.source_jid) AS cited_by_cases,
+        MIN(j.jdate) AS first_cited_date,
+        MAX(j.jdate) AS last_cited_date
+    FROM 'G:/我的雲端硬碟/LexCite/parquet/citation_edges/*.parquet' e
+    JOIN 'G:/我的雲端硬碟/LexCite/parquet/judgments/*.parquet' j
+      ON e.source_jid = j.jid
+    GROUP BY e.target_case_key
+    ORDER BY cited_by_cases DESC
+    LIMIT 20
+""").df()
+print(top_cited)
+```

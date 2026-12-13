@@ -216,6 +216,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `README.md` | 專案說明文件，涵蓋系統架構、判決解析規則、截圖規範、自動化管線、金鑰設定與檔案清冊。 |
 | `Gemini_API.md` | Google Gemini API 申請流程、安全原則、各環境金鑰設定、`google-genai` SDK 測試與模型選用指南。 |
 | `GCP_AUTO.md` | GitHub 觸發 GCP Cloud Run Jobs 自動化部署架構比較、最小權限 IAM 與 WIF 認證規劃文件。 |
+| `DuckDB_table.md` | 司法院 30 年裁判書資料儲存與計量分析架構規劃（DuckDB + Parquet 4 表星狀模型、BigQuery 月費試算與 OLTP/OLAP 選型比較）。 |
 | `package.json` | 定義專案名稱、相依套件（Next.js、React、`@xyflow/react`、`lucide-react`、Tailwind CSS）與 `dev` / `build` / `start` 指令。 |
 | `package-lock.json` | 鎖定 npm 相依套件的精確版本，確保本地與 CI/CD 建置環境一致。 |
 | `next.config.ts` | Next.js 設定檔，啟用純靜態匯出（`output: "export"`）、設定 `NEXT_PUBLIC_BASE_PATH` 並關閉圖片最佳化（`images.unoptimized: true`）。 |
