@@ -97,27 +97,33 @@
   * **歷年判決計量分析（OLAP）**：每月整批新增、歷史幾乎不改、以跨年統計／網路分析為主 → **DuckDB + Parquet / BigQuery** 較傳統資料庫快 10 倍以上、硬碟省 3～5 倍且免顧主機。
   * **未來多人互動系統（OLTP）**：若 LexCite 擴充多使用者帳號、即時線上標註、筆記協作與付費權限等高頻單筆讀寫（ACID）需求 → 另開輕量 **PostgreSQL**（如 Supabase / Neon）管理系統互動小資料，與 30 年判決母體（Parquet / BigQuery）形成現代標準 **OLTP + OLAP 混用架構**。
 
-### 2. 建議的 4 張 Parquet 關聯表（星狀結構，按年分層／按月切檔＋ZSTD 壓縮）
+### 2. 建議的 4 張 Parquet 關聯表（星狀結構，依月包月份分區＋ZSTD 壓縮）
 
-為兼顧 **GCP Cloud Run 記憶體上限** 與 **司法院舊月份重打包（`Update`）覆蓋效率**，改採「**年份資料夾＋月份檔案**（Hive 分層）」結構，並統一以 `ZSTD` 壓縮與 `jid` 排序：
+為兼顧 **GCP Cloud Run 記憶體上限** 與 **司法院舊月份重打包（`Update`）覆蓋效率**，採標準 Hive 分層目錄「**`pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`**」，並統一以 `ZSTD` 壓縮與 `jid` 排序：
 
 ```text
-[1] judgments/year=<YYYY>/<YYYYMM>.parquet          （判決主表：1 案 1 列，PK = jid）
-      ├── [2] citation_edges/year=<YYYY>/<YYYYMM>.parquet   （引用關係表：1 條引用邊 1 列，FK = source_jid → target_jid）
-      ├── [3] statute_mentions/year=<YYYY>/<YYYYMM>.parquet （法條引用表：1 筆法條引用 1 列，FK = jid）
-      └── [4] judgments_fulltext/year=<YYYY>/<YYYYMM>.parquet（全文垂直分割表：1 對 1，PK = jid）
+[1] judgments/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet          （判決主表：1 案 1 列，PK = jid）
+      ├── [2] citation_edges/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet   （引用關係表：1 條引用邊 1 列，FK = source_jid → target_jid）
+      ├── [3] statute_mentions/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet （法條引用表：1 筆法條引用 1 列，FK = jid）
+      └── [4] judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet（全文垂直分割表：1 對 1，PK = jid）
 ```
+
+> [!WARNING]
+> **分區鍵語意提醒（避免誤用）**：
+> * `pkg_year=` 與 `pkg_month=` 代表的是**司法院月包的發布月份**（例如 `pkg_year=2025/pkg_month=202501`），**不是**判決本身的裁判日期 `jdate`（早年月包或 `Update` 重打包皆可能收錄跨年份判決）。
+> * 因此，查詢時若用 `WHERE jdate BETWEEN ...`，**Hive 目錄分區剪枝不會生效**（需靠各 Parquet 內的 `jdate` Min/Max 統計跳過 Row Group）；唯有以 `WHERE pkg_year = ...` 或 `WHERE pkg_month = ...` 篩選月包來源時，才會觸發目錄層級的分區剪枝。
 
 > [!TIP]
 > **切檔與轉檔工程設計原則**：
-> 1. **按月切檔**：司法院重打包某個月（如 `202501_Update1.rar`）時，只需重轉並覆蓋單一 `202501.parquet`（約 150～200 MB），不必重讀整年 2～3 GB；查詢時以 `**/*.parquet` 即可跨 30 年全域掃描。
+> 1. **依月包切檔**：司法院重打包某個月（如 `202501_Update1.rar`）時，只需重轉並覆蓋單一 `pkg_year=2025/pkg_month=202501/data.parquet`（約 150～200 MB），不必重讀整年 2～3 GB；查詢時以 `**/*.parquet` 即可跨 30 年全域掃描。
 > 2. **兩段式轉檔**：先將 `.rar` 原始 8 欄無損轉寫為 `judgments_fulltext`（**Step 1**），再由 `judgments_fulltext` 抽取出其餘 3 張結構化分析表（**Step 2**）。日後若優化主文／法條／引用抽取規則，可直接從 `judgments_fulltext` 重算，永遠不需再重拆 369 個 `.rar`。
 
-#### 表 1：`judgments/year=<YYYY>/<YYYYMM>.parquet`（判決主表，不含 `JFULL`）
+#### 表 1：`judgments/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（判決主表，不含 `JFULL`）
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
-| `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月內依 `jid` 去重） |
+| `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重） |
+| `source_pkg` | `VARCHAR` | 來源月包識別（如 `202501` 或 `202501_Update1`，供追溯與重打包覆蓋比對） |
 | `court_code` | `VARCHAR` | 法院前 3 碼（如 `TPS`、`TPH`、`TPD`） |
 | `court_name` | `VARCHAR` | 法院中文名稱（如 `最高法院`） |
 | `case_type` | `VARCHAR` | 案類（`民事` / `刑事` / `行政` / `懲戒` / `憲法`） |
@@ -130,7 +136,7 @@
 | `text_len` | `INTEGER` | 判決書全文字元數 |
 | `disposition_snippet` | `VARCHAR` | 截取之主文摘要（供勝敗訴／維持廢棄／量刑分類） |
 
-#### 表 2：`citation_edges/year=<YYYY>/<YYYYMM>.parquet`（引用關係表）
+#### 表 2：`citation_edges/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（引用關係表）
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
@@ -140,7 +146,7 @@
 | `stance` | `VARCHAR` | 引用立場（`aligned` / `partial` / `indirect_lower` 等，供進階計量） |
 | `occurrence_count` | `INTEGER` | 同一判決內引述次數 |
 
-#### 表 3：`statute_mentions/year=<YYYY>/<YYYYMM>.parquet`（法條引用表）
+#### 表 3：`statute_mentions/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（法條引用表）
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
@@ -148,7 +154,7 @@
 | `law_name` | `VARCHAR` | 法規名稱（如 `民法`、`刑法`、`民事訴訟法`） |
 | `article_no` | `VARCHAR` | 條文編號（如 `第184條`、`第276條`） |
 
-#### 表 4：`judgments_fulltext/year=<YYYY>/<YYYYMM>.parquet`（全文表，垂直分割）
+#### 表 4：`judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（全文表，垂直分割）
 * **欄位**：`jid`（PK）、`jfull`（`VARCHAR` 完整全文）、`jpdf`（`VARCHAR` 司法院 PDF 網址）。
 * **寫入最佳化**：轉檔寫出時先 **`ORDER BY jid`**，並設定 **`COMPRESSION ZSTD`** 與較小的 **`ROW_GROUP_SIZE 10000`**（預設 122,880 列對長文過大）。如此 `process_gdrive_queue.py` 查單筆 `JID` 時可透過 Row Group Min/Max 剪枝，僅解壓約 1～2 MB 區塊即可秒取全文。
 * 平常跑計量分析完全不碰此表；僅在需要全文檢索、單案建圖或送 **Gemini API** 抽取新變數時依 `jid` 精準讀取，可無損取代 `.rar` 作為免解壓母檔。
@@ -198,7 +204,7 @@ print(top_cited)
 由於 Google Drive 具備 **5 TB 空間**，全套 `.rar`（`52.43 GB`）與全套 Parquet（約 `60～75 GB`）合計僅約 `120 GB`（佔總配額不到 3%），因此**不需急於刪除 `.rar`**，可直接採用「**本機轉歷史全庫 ＋ Google Drive 雙軌冷備份 ＋ GCP 增量更新**」架構：
 
 ### 1. 若未來要退場 `.rar` 前的 3 個必備前提
-1. **必須完整保留 `JFULL` 全文（無損轉存）**：只有把原始 8 欄（含完整 `JFULL` 與 `JPDF`）無損寫入 `judgments_fulltext/year=<YYYY>/<YYYYMM>.parquet`，並核對總筆數與 `.rar` 100% 相等，才可取代 `.rar`；若只轉出不含全文的計量表，**嚴禁刪除 `.rar`**。
+1. **必須完整保留 `JFULL` 全文（無損轉存）**：只有把原始 8 欄（含完整 `JFULL` 與 `JPDF`）無損寫入 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`，並核對總筆數與 `.rar` 100% 相等，才可取代 `.rar`；若只轉出不含全文的計量表，**嚴禁刪除 `.rar`**。
 2. **既有自動化腳本先完成切換**：`scripts/process_gdrive_queue.py` 需先從「下載 `.rar` + `unar` 解壓」改為「由 DuckDB 讀取單月 Parquet 擷取單筆 JSON」；`scripts/opendata_sync.py` 需改用 `synced_rar_manifest.json` 追蹤已同步月份，達成「抓新 `.rar` → 轉寫單月 Parquet → 刪除暫存 `.rar`」。
 3. **保留司法院重打包（`Update`）追蹤**：在 `synced_rar_manifest.json` 記錄各月份最新已入庫的 `(filename, size_bytes)`；GCP 每月全庫 `HEAD` 掃描偵測到新 `Update` 檔或大小變更時，僅需重轉該單月 `YYYYMM.parquet` 覆蓋即可。
 
@@ -206,7 +212,7 @@ print(top_cited)
 
 | 階段 | 執行內容 | 驗收指標 |
 | :--- | :--- | :--- |
-| **階段一：本機全庫轉檔與驗證** | 1. 保留 Google Drive 既有 369 檔 `.rar`（`52.43 GB`）不動作為冷備份。<br>2. 於**本機電腦**執行斷點續傳轉檔腳本，先產出 `judgments_fulltext/year=<YYYY>/<YYYYMM>.parquet`（Step 1），再衍生 3 張計量分析表（Step 2），完成後上傳至 Google Drive。 | 核對各月份與全庫總筆數 100% 一致，並抽樣驗證 `JFULL` 全文、單筆讀取延遲與引用抽取結果無誤。 |
+| **階段一：本機全庫轉檔與驗證** | 1. 保留 Google Drive 既有 369 檔 `.rar`（`52.43 GB`）不動作為冷備份。<br>2. 於**本機電腦**執行斷點續傳轉檔腳本，先產出 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（Step 1），再衍生 3 張計量分析表（Step 2），完成後上傳至 Google Drive。 | 核對各月份與全庫總筆數 100% 一致，並抽樣驗證 `JFULL` 全文、單筆讀取延遲與引用抽取結果無誤。 |
 | **階段二：管線切換期** | 1. 改寫 `scripts/process_gdrive_queue.py` 改由 DuckDB 讀單月 Parquet 取單筆判決。<br>2. 更新 GCP `lexcite-opendata-sync` 流程為「每月全庫 `HEAD` 比對 `manifest.json` → 僅下載缺漏或 `Update` 月包 → 轉寫單月 Parquet 與更新 `jid_index` → 刪暫存 `.rar`」。 | 以 GitHub Actions 與 Cloud Run 實際跑通新案件建圖與月包增量／`Update` 覆蓋流程，確認無錯誤。 |
 | **階段三：雙軌維運／選擇性清理** | 確認階段一與階段二連續穩定運作後，可視需求決定是否保留 Google Drive 既有 369 檔 `.rar` 作為歷史冷備份（5 TB 空間下可安心保留，不強制刪除）。 | Google Drive 具備無損 Parquet（約 60～75 GB）與輕量 `jid_index/`（~0.15 GB），兼具網站極速取檔與跨 30 年計量分析能力。 |
 
