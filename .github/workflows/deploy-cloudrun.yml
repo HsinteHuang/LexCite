@@ -7,10 +7,9 @@ on:
       - "Dockerfile"
       - "scripts/**"
       - "src/data/cases/**"
-    paths-ignore:
-      - "scripts/run_opendata_sync.bat"
-      - "scripts/gdrive_queue.py"
-      - "scripts/tests/**"
+      - "!scripts/run_opendata_sync.bat"
+      - "!scripts/gdrive_queue.py"
+      - "!scripts/tests/**"
   workflow_dispatch:
 
 permissions:
