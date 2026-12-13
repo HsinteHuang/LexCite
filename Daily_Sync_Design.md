@@ -1,0 +1,105 @@
+# 裁判書每日增量同步設計（JList + JDoc）
+
+* **制定日期**：2026-12-13
+* **目的**：補上 OpenData 月包發布前的資料落差，並履行官方要求的「異動覆蓋」與「移除刪除」義務。
+* **依據**：[司法院裁判書開放 API 規格說明（114.08.22）](https://opendata.judicial.gov.tw/api/Newses/42/file)、[司法院資料開放平臺 開發指引](https://opendata.judicial.gov.tw/DevelopmentGuide)
+* **相關文件**：`DuckDB_table.md`（Parquet 儲存架構）、`Citation_Verify_Rules.md`（引用核對）
+
+---
+
+## 一、現況與落差
+
+| 來源 | 涵蓋範圍（2026-12-13） | 限制 |
+| :--- | :--- | :--- |
+| OpenData 月包（類別 051） | 1996/01～**2026/09**（369 檔，Drive 已全數同步） | 發布約落後 1.5～2 個月（202609 於 2026-11-16 發布），且會再出 `Update` 版 |
+| `JList` 異動清單 | 只回傳**呼叫日 7 天前那一天**的異動 JID | 每日 00:00～06:00；漏跑一天即永久缺該日清單 |
+| `JDoc` 單筆全文 | 任意 JID | 每日 00:00～06:00；必須已知完整 6 段 JID |
+| 裁判書查詢網站（FJUD） | 即時 | 有機器人防護，程式不可直接抓取 |
+
+**落差**：2026/10/01 至今。其中 **2026/10/01～啟用日前 7 天** 無法以 `JList` 補回，只能等 202610、202611 月包；個案可用 `JDoc` 單筆補。
+
+---
+
+## 二、官方 API 重點（摘自規格說明）
+
+| API | 方法 | 輸入 | 輸出 | 備註 |
+| :--- | :--- | :--- | :--- | :--- |
+| `https://data.judicial.gov.tw/jdg/api/Auth` | POST | `{"user","password"}`（資料開放平臺帳密） | `{"Token"}` 或 `{"error":"驗證失敗"}` | Token 有效 **6 小時** |
+| `https://data.judicial.gov.tw/jdg/api/JList` | POST | `{"token"}` | `[{"date":"YYYY-MM-DD","list":[jid,…]}]` | 回傳 **7 天前**當日的異動清單 |
+| `https://data.judicial.gov.tw/jdg/api/JDoc` | POST | `{"token","j":jid}` | `ATTACHMENTS[]`、`JFULLX{JFULLTYPE,JFULLCONTENT,JFULLPDF}`、`JID`、`JYEAR`、`JCASE`、`JNO`、`JDATE`、`JTITLE` | 移除或不公開時回 `{"error":"查無資料……"}` |
+
+* **服務時間**：每日 **00:00～06:00**（臺灣時間），其餘時間不提供服務。
+* **速率限制**：規格未明文規定；官方說明考量頻寬與系統負擔，實作須自行節流。
+* **異動規則**：同一 JID 出現在較晚日期的異動清單，應以**較晚取得的內容覆蓋**較早內容。
+* **移除規則**：`JDoc` 回「查無資料」時，**應刪除先前取得的內容**，以免損及當事人隱私或權益。
+
+---
+
+## 三、每日流程
+
+```text
+Cloud Run Job（Cloud Scheduler 每日 00:05 Asia/Taipei 觸發）
+  1. Auth → Token（失敗重試 3 次，間隔 1 分鐘）
+  2. JList → 取得 D-7 異動清單 {date, list}
+  3. 逐筆 JDoc（單執行緒＋每筆間隔，例如 0.5～1 秒；05:50 前未完成者記錄續傳點）
+     ├─ 成功 → 寫入每日增量（見第四節）
+     └─ 「查無資料」→ 寫入刪除清單（見第五節）
+  4. 更新 jid_index（含新 JID）
+  5. 寫入執行紀錄 sync_log：date、清單筆數、成功／刪除／失敗筆數、是否完成
+  6. 未完成或失敗 → 發通知（見第六節）；隔晚優先續傳
+```
+
+* **在雲端執行**：家用網路上傳僅 2～3 Mbps，不適合；Cloud Run 位於臺灣區域（`asia-east1`）以避免境外 IP 連線問題（第三方實測曾有境外 IP 逾時情形，未經官方證實）。
+* **續傳**：同一晚未抓完的 JID 寫入待辦清單，隔晚在新清單之前優先處理；待辦清單需持久化（Drive 或 GCS）。
+
+---
+
+## 四、資料寫入與版本規則
+
+沿用 `DuckDB_table.md` 的 `judgments_fulltext` 結構，新增來源類型：
+
+| 欄位 | 每日增量 | 月包 |
+| :--- | :--- | :--- |
+| `source_pkg` | `jlist-YYYYMMDD`（異動日期） | `202610`、`202610_Update1` 等 |
+| `change_date` *(新增)* | `JList` 回傳的 `date` | 月包發布或 Update 日期 |
+| `ingested_at` | 寫入時間 | 寫入時間 |
+
+* **取最新版規則**：同一 `jid` 依 **`change_date DESC, ingested_at DESC`** 取第一筆（官方「後日期覆蓋前日期」）。`judgments_latest` view 需由現行 `pkg_month DESC, ingested_at DESC` 改為此規則。
+* **分區**：每日增量依 `change_date` 的年月放入 `pkg_year=<YYYY>/pkg_month=<YYYYMM>/` 下的獨立檔案（例如 `daily-YYYYMMDD.parquet`），**不覆蓋**月包的 `data.parquet`；月包發布後，同期間的每日增量檔可保留（由取最新版規則處理）或於驗證筆數一致後移除。
+* **全文為檔案時**：`JFULLTYPE = file` 時，`JFULLCONTENT` 仍有文字，一併存入；`JFULLPDF` 與 `ATTACHMENTS` 只存網址，不下載檔案（避免儲存量暴增），需要時再取。
+
+---
+
+## 五、移除與不公開（法遵，優先實作）
+
+| 來源 | 偵測方式 | 處理 |
+| :--- | :--- | :--- |
+| 每日 `JDoc` | 回傳「查無資料，本裁判可能未公開或已從系統移除……」 | 加入刪除清單 |
+| 月包 | 類別 051 的 `Delete-Infor` 檔案 | 解析後加入刪除清單 |
+
+刪除清單中的每個 `jid` 必須：
+
+1. 自 `judgments_fulltext` 與三張衍生表刪除（或改寫為墓碑列，只留 `jid` 與刪除日期，不留內容）。
+2. 自 `jid_index` 移除。
+3. **若 LexCite 網站已有該案頁面**（`src/data/cases/<slug>.json`、`public/screenshots/<slug>/`）：下架頁面並刪除截圖。
+4. **若為其他案件的引用對象**：保留引用字號（屬引用方判決本身的內容），但移除 `fjudUrl` 直連、`localSlug` 與任何轉錄的原文片段。
+5. 記錄於 `deletion_log`（`jid`、偵測來源、偵測日期、處理日期），不記錄裁判內容。
+
+---
+
+## 六、監控
+
+* 每晚寫入 `sync_log`；以下情況發通知（Email 或 GitHub Issue）：
+  * Auth 失敗、`JList` 失敗或回傳空清單（可能是 API 異常）。
+  * 05:50 時仍有未完成的 JID。
+  * 連續 2 晚未成功執行。
+* 每月比對：月包發布後，比對該月 `JList` 累計 JID 與月包 JID 數量，差異過大時發通知。
+
+---
+
+## 七、待確認事項
+
+1. **規模**：全部法院與案類（估計每日數千筆），或只取指定法院／案類。需先試跑數晚，量測每日筆數與 `JDoc` 平均回應時間，確認 6 小時內能否完成。
+2. **`JList` 是否可能回傳多日**：規格的輸出格式是陣列，但說明只提到單日；實作需能處理多個 `{date, list}`。
+3. **`Delete-Infor` 的格式**：需下載一份確認欄位。
+4. **既有網站案件的移除檢查**：上線時對 `src/data/cases/` 全部案件與其引用跑一次 `JDoc`，確認仍為公開狀態。
