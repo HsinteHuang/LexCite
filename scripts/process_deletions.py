@@ -511,6 +511,23 @@ def collect_site_jids(cases_dir: pathlib.Path) -> list[dict]:
     return items
 
 
+def jdoc_skip_reason(jid: str) -> str | None:
+    """Return a skip reason if `jid` is outside JDoc API's supported scope."""
+    parts = normalize_jid(jid).split(",")
+    if len(parts) != 6:
+        return None
+    court, roc_year_str, _, _, jdate, _ = parts
+    try:
+        roc_year = int(roc_year_str)
+    except ValueError:
+        roc_year = 999
+    if jdate < "19960101" or roc_year < 85:
+        return "pre_1996_not_in_jdoc"
+    if len(court) >= 4 and court[3] == "U":
+        return "family_court_unsupported_by_jdoc"
+    return None
+
+
 def check_cases_via_jdoc(
     cases_dir: pathlib.Path,
     auth_fn: Callable[[], str] | None = None,
@@ -521,6 +538,7 @@ def check_cases_via_jdoc(
 ) -> dict:
     """
     Check public status of all 7 cases and their cited JIDs via JDoc API.
+    Skips pre-1996 judgments and family-court ('U') dockets outside JDoc's API scope.
     Enforces 00:00-06:00 CST service window unless `force=True`, and throttles
     requests by `throttle_seconds` (>= 0.5s in production).
     Never modifies or deletes any site files.
@@ -556,11 +574,19 @@ def check_cases_via_jdoc(
     public_list: list[dict] = []
     removed_list: list[dict] = []
     error_list: list[dict] = []
+    skipped_list: list[dict] = []
+    called_count = 0
 
-    for idx, item in enumerate(items):
-        if idx > 0 and throttle_seconds > 0:
-            time.sleep(throttle_seconds)
+    for item in items:
         jid = item["jid"]
+        skip_reason = jdoc_skip_reason(jid)
+        if skip_reason:
+            skipped_list.append({**item, "status": "skipped", "reason": skip_reason})
+            continue
+
+        if called_count > 0 and throttle_seconds > 0:
+            time.sleep(throttle_seconds)
+        called_count += 1
         try:
             resp = call_jdoc(token, jid)
             is_removed, reason = detect_jdoc_removal(resp)
@@ -579,8 +605,10 @@ def check_cases_via_jdoc(
         "public_count": len(public_list),
         "removed_count": len(removed_list),
         "error_count": len(error_list),
+        "skipped_count": len(skipped_list),
         "removed": removed_list,
         "errors": error_list,
+        "skipped": skipped_list,
         "public": public_list,
     }
 

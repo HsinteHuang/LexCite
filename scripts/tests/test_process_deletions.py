@@ -315,6 +315,47 @@ class TestProcessDeletions(unittest.TestCase):
             self.assertEqual(rep["public_count"], 2)
             mock_sleep.assert_called_once_with(0.5)
 
+    def test_jdoc_skips_pre1996_and_family_court_jids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_dir = pathlib.Path(tmp) / "cases"
+            cases_dir.mkdir()
+            (cases_dir / "a.json").write_text(
+                json.dumps(
+                    {
+                        "slug": "a",
+                        "fjudId": "TPDM,114,訴,51,20260416,2",
+                        "citations": [
+                            {"id": "c_old", "fjudId": "TPSM,76,台上,4986,19870730,1"},
+                            {"id": "c_fam", "fjudId": "TPHU,111,家上更一,16,20230118,1"},
+                            {"id": "c_ok", "fjudId": "TPSM,110,台上,183,20211215,1"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            called: list[str] = []
+
+            def fake_jdoc(_t, j):
+                called.append(j)
+                return {"JID": j}
+
+            rep = check_cases_via_jdoc(
+                cases_dir,
+                auth_fn=lambda: "T",
+                jdoc_fn=fake_jdoc,
+                force=True,
+                throttle_seconds=0.0,
+            )
+            self.assertEqual(rep["total"], 4)
+            self.assertEqual(rep["public_count"], 2)
+            self.assertEqual(rep["removed_count"], 0)
+            self.assertEqual(rep["error_count"], 0)
+            self.assertEqual(rep["skipped_count"], 2)
+            self.assertEqual(
+                set(called),
+                {"TPDM,114,訴,51,20260416,2", "TPSM,110,台上,183,20211215,1"},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

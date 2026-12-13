@@ -1,0 +1,82 @@
+name: Deploy Cloud Run Jobs (asia-east1)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "Dockerfile"
+      - "scripts/**"
+      - "src/data/cases/**"
+    paths-ignore:
+      - "scripts/run_opendata_sync.bat"
+      - "scripts/gdrive_queue.py"
+      - "scripts/tests/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  actions: write
+
+env:
+  PROJECT_ID: lexcite
+  REGION: asia-east1
+  REPO_PATH: asia-east1-docker.pkg.dev/lexcite/cloud-run-source-deploy
+  IMAGE_NAME: lexcite-jdoc-check
+
+jobs:
+  deploy-cloudrun:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER || vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT || vars.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${{ env.REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build and push shared Cloud Run image
+        run: |
+          IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}:latest"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Update all 3 Cloud Run Jobs to shared image
+        run: |
+          IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}:latest"
+          for JOB in lexcite-opendata-sync lexcite-night-queue lexcite-jdoc-check; do
+            echo "Updating $JOB -> $IMAGE"
+            gcloud run jobs update "$JOB" \
+              --project="${{ env.PROJECT_ID }}" \
+              --region="${{ env.REGION }}" \
+              --image="$IMAGE"
+          done
+
+      - name: Clean up old image digests (keep latest 1)
+        run: |
+          FULL_IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}"
+          OLD_DIGESTS=$(gcloud artifacts docker images list "$FULL_IMAGE" \
+            --include-tags --sort-by="~UPDATE_TIME" --format="value(version)" | tail -n +2)
+          for D in $OLD_DIGESTS; do
+            echo "Deleting old digest: $D"
+            gcloud artifacts docker images delete "${FULL_IMAGE}@${D}" --delete-tags --quiet || true
+          done
+
+      - name: Prune old workflow runs (keep latest 5 completed)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="deploy-cloudrun.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
+          for id in $IDS; do
+            echo "Deleting old workflow run $id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done
