@@ -129,6 +129,16 @@ npm run build  # 產出靜態檔案至 ./out
    python scripts/opendata_sync.py --download-dir "G:\我的雲端硬碟\LexCite"
    ```
    * 若搭配 Windows 工作排程器定期執行，亦可直接呼叫 `scripts/run_opendata_sync.bat`（搭配 `scripts/.env.sync` 設定，紀錄會寫入 `scripts/sync.log`）。
+4. **比對本機檔案與司法院 OpenData 是否完全相符（不重新下載）**：
+   ```powershell
+   python scripts/opendata_sync.py --verify-dir "G:\我的雲端硬碟\LexCite"
+   ```
+   * 以多執行緒 `HEAD` 請求快速核對所有月包的**官方檔名（含 Update 版本）、精確位元組大小與壓縮檔檔頭**，列出缺漏、大小不符、過期舊版與殘留 `.part` 檔。若有缺損，重新執行 `--download-dir` 即可自動補抓修復。
+5. **從本機以 Google Drive API 8 MB 分塊續傳補傳漏檔**（繞過 Google Drive 電腦版大檔卡關）：
+   ```powershell
+   python scripts/opendata_sync.py --upload-dir "G:\我的雲端硬碟\LexCite"
+   ```
+   * 需設定 `GDRIVE_FOLDER_ID` 與 `GDRIVE_OAUTH_JSON`（或 `GDRIVE_OAUTH_FILE`），不需司法院帳密；會自動跳過雲端已存在檔案，僅將缺漏的 `.rar` 以 8 MB 分塊續傳補上並顯示上傳進度。
 
 ---
 
@@ -266,7 +276,7 @@ npm run build  # 產出靜態檔案至 ./out
 
 | 檔案路徑 | 功能說明 |
 | :--- | :--- |
-| `scripts/opendata_sync.py` | 司法院 OpenData 裁判書 `.rar` 月包同步工具，支援上傳至 Google Drive（OAuth 2.0 / Service Account）、`--list`、`--auth`、`SYNC_LIMIT` 及 `--download-dir` 斷點續傳。 |
+| `scripts/opendata_sync.py` | 司法院 OpenData 裁判書 `.rar` 月包同步工具，支援上傳至 Google Drive（8 MB 分塊續傳）、`--list`、`--auth`、`--download-dir`、`--verify-dir`（三層完整性核對）與 `--upload-dir`（本機補傳）。 |
 | `scripts/process_gdrive_queue.py` | 第一階段佇列處理腳本，從 GAS 讀取待處理案件、自 Google Drive 抓取月份 `.rar` 並以 `lsar`/`unar` 擷取單筆 JSON（或退回夜間 `/JDoc` API），產生圖譜並更新 GAS 狀態。 |
 | `scripts/fetch_and_parse.py` | 司法院夜間單筆 API（`/Auth`、`/JDoc`）抓取器與規則式判決解析器，負責案號抽取、立場分類、爭點論點切分，並於有 `JFULLPDF` 時產製截圖。 |
 | `scripts/highlight_pdf.py` | PyMuPDF（`fitz`）與 Pillow PDF 劃記截圖工具，依字元座標定位多行中文段落、繪製螢光筆／邊條／底線／理由編號圓圈並支援跨頁拼接。 |
