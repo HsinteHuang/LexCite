@@ -197,7 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * **步驟 5**：依規則 5-1（方案 B：`partial` 優先、歸屬為第二標示）與 5-2（**禁止預設 `aligned`**，未完成核對一律 `unverified`）。
   * 原有 `indirect_lower` 判斷（引用方轉述原審）保留，與 `attribution` 分開（規則 6-3）。
 * **驗收標準**：程式中不再有「未命中即回傳 `aligned`」的路徑；各步驟有對應函式且註明對應規則編號。
-* **處理回覆**：已建立 `scripts/verify_citations.py`（L1～L462），實作 `step1_extract_quote`～`step5_merge_stance` 及 `verify_citation`；並依複核意見修訂：(1) 依勘誤後規則 4-6 移除 `_classify_span_attribution()` 中「經核在後即判 `lower_affirmed`」分支，僅依規則 4-1 判斷原審見解；(2) 規則 4-4 支援 `四、按…` 編號起首與多句段；(3) `step2_fetch_cited_fulltext()` 支援前綴匹配且僅採認 `jfull`（絕不以摘要代用）；(4) 延伸括號例示掃描至句末以正確擷取 `111台上77` 的 `omittedText`。已整合至 `scripts/fetch_and_parse.py`。（commit `a4ffedb`、本次修訂）
+* **處理回覆**：已建立 `scripts/verify_citations.py`（L1～L518），實作步驟 1～5 並依第二次複核完成 G1／G2／G3 修正：(1) **G1（規則 1-2）**：`step1_extract_quote()` 於連接詞（「惟／但／然／又／且／故／是以／從而／準此／申言之／此際」）起首時往前延伸，遇段落開頭或前案引用括號即止；(2) **G2（規則 3-5）**：`step3_check_fidelity(..., is_parallel)` 於並列引用時依結論句判定 `full`（缺句仍記 `missingClauses` 並註「由並列他案支持」）或 `partial`；(3) **G3（規則 4-4）**：`_classify_span_attribution()` 支援「按」段落中以「又／再／且／復／另」起首之後續句，且「上訴論旨」位於「按」段前不影響判斷。已整合至 `scripts/fetch_and_parse.py`（L223～L247、L334～L355）。
 
 #### [x] 8. 建立回歸測試（8 件驗算樣本）
 
@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 105台上187 → `partial` ＋ `lower_affirmed`（主標示「只支持一部分」、第二標示「原審見解」）
   * 107台上1445 → `partial` ＋ `obiter`
   * 95台上2653 → `partial` ＋ `sc_own`
-* **處理回覆**：已依複核要求重寫 `scripts/tests/test_verify_citations.py`（L1～L176）：fixture 全面改用司法院／公開資料庫實際原文片段（`95台上2653` 不含建築法規或通行汽車、`109台上718` 保留引文後「經核於法洵無違背」），所有測試皆經 `step1_extract_quote()` 擷取引文，且並列引用（`105/95/83`、`111/110`）以同一段引文逐件核對。執行指令：`python3 -m unittest -v scripts/tests/test_verify_citations.py`（6 項測試全數通過 `OK`）。
+* **處理回覆**：已依「原文查證紀錄」逐字更新 `scripts/tests/test_verify_citations.py`（L1～L188，每個 fixture 皆註明來源網址與段落）：`109台上718` 保留「三、上訴論旨……」「四、按取捨證據……。又民法物權編……」及「經核於法洵無違背」，`107台上1445` 採查證原文「即非形成之訴，而係確認之訴，法院應受其聲明所拘束」，引用方段落依原文標點（㈡句號＋「惟若」、㈢自「次按」起），`83台上1606` 恢復斷言 `full`，並新增 G1（句號＋「惟」延伸與前案括號止步）、G2（結論句）、G3（「又」起首後續句）情境測試。執行指令：`python3 -m unittest -v scripts/tests/test_verify_citations.py`（7 項測試全數通過 `OK`）。
 
 #### [x] 9. 更正 `TNHV-113-上-127-20260210-1.json` 的引用資料
 
@@ -216,7 +216,7 @@ with tempfile.TemporaryDirectory() as tmp:
 * **問題**：105台上187、107台上1445 誤標 `aligned`；95台上2653 摘要寫成支持「不得僅以建築法規立論」，與原文相反（原文只有「最近之聯絡」那句）。
 * **修正方式**：以第 7 項程式重新產生（或依規則第四節手動更正），補齊新欄位；三件的 `summary` 依規則 6-2 **依原文實際找到的分句**改寫。
 * **驗收標準**：8 件的 `fidelity`、`attribution`、`primaryStance` 與規則第四節一致；95、105、1445 的摘要不再描述原文沒有的內容；`stats` 計數同步更新。
-* **處理回覆**：已以修正後 `verify_citation()` 實際執行產生 `src/data/cases/TNHV-113-上-127-20260210-1.json` 的核對欄位（無手填覆蓋）：8 件中有 7 件與規則第四節完全一致，`83台上1606` 因並列引文含「如僅為求與公路有最近之聯絡…」而原文無該句故程式誠實判 `partial`（`sc_own`）；另已依原文更正 `95台上2653` 摘要（僅保留「最近之聯絡／便利之通行」，移除建築法規與通行汽車描述）及 `111台上77` 的 `omittedText`（`原文括號例示：（例如倘依該規定酌定通行之道路面積大於袋地面積，是否符合利益衡量原則）`），並同步更新 `stats`（`alignedCount: 4, partialCount: 4, indirectLowerCount: 1`）。
+* **處理回覆**：已以修正後 `verify_citation()` 實際執行重新產生 `src/data/cases/TNHV-113-上-127-20260210-1.json` 全部核對欄位，並依 G1 更新 `occurrences[0].excerpt` 為引用方完整原文（㈡含「參諸民法第779條第4項……得依職權認定之。」、㈢自「次按鄰地通行權……」起）；8 件最高法院引用程式實跑結果與規則第四節 **8/8 完全一致**，`missingClauses` 皆為引用方原文實際分句，`stats` 更新為 `alignedCount: 5, partialCount: 3, indirectLowerCount: 1`。
 
 ---
 
@@ -251,7 +251,7 @@ with tempfile.TemporaryDirectory() as tmp:
 * **問題**：其餘 6 件也是以舊規則產生，可能有同類誤判。
 * **修正方式**：以第 7 項程式重算所有案件，**先產出差異報告**（各案每筆引用的舊 `primaryStance` → 新 `fidelity`／`attribution`／主標示），經使用者確認後再寫回 JSON。報告請直接附在本項「處理回覆」，或另存為 `reports/citation_reverify_<日期>.md` 並註明路徑。
 * **驗收標準**：差異報告列出每件案件的變動筆數與明細；無法取得原文者明確標 `unverified`（不得沿用舊的 `aligned`）。
-* **處理回覆**：已依修訂後程式重跑全部 7 件案件（44 筆引用），未更動其餘 6 件 JSON，差異報告已更新於 `reports/citation_reverify_2026-12-13.md`：(1)「舊」欄位改取自 `097ad85`；(2) 報告開頭列出 TNHV 8 件程式實跑結果與規則第四節的逐筆比對；(3) 釐清站內案件（如 `TPHM-114-國審上重訴-4`、`TPDM-114-訴-51`）先前誤判 `not_found` 係因 `src/data/cases/*.json` 無 `jfull` 而前版誤傳摘要所致，修正後皆依規則 5-2 標為 `unverified`（共 39 筆變動／待補欄）。
+* **處理回覆**：已依修訂後程式重跑全部 7 件案件（44 筆引用），未更動其餘 6 件 JSON，差異報告已更新於 `reports/citation_reverify_2026-12-13.md`（舊值取自 `097ad85`，開頭 TNHV 8 件實跑結果與規則第四節 **8/8 完全一致**，並釐清站內案件無 `jfull` 故標為 `unverified`，共 38 筆變動／待補欄）。
 
 ---
 

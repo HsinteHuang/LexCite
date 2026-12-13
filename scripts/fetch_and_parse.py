@@ -228,6 +228,7 @@ def infer_stance(
     case_id: str = "",
     fjud_id: str | None = None,
     fulltext_provider=None,
+    is_parallel: bool = False,
 ):
     """
     Deprecated naive keyword fallback replaced by verify_citations.verify_citation().
@@ -240,6 +241,7 @@ def infer_stance(
         fjud_id=fjud_id,
         fulltext_provider=fulltext_provider,
         is_indirect_lower=is_indirect_lower,
+        is_parallel=is_parallel,
     )
     if res.fidelity == "unverified" and is_indirect_lower:
         res.primary_stance = "indirect_lower"
@@ -330,6 +332,13 @@ def extract_citations(
             kind = m.group("kind") or f"{case_type}判決"
             nums = [n.strip() for n in m.group("nums").split("、") if n.strip()]
             quote = step1_extract_quote(para, m.start())
+            lp = max(para.rfind("（", 0, m.start() + 1), para.rfind("(", 0, m.start() + 1))
+            rp = min(
+                para.find("）", m.end()) if para.find("）", m.end()) != -1 else len(para),
+                para.find(")", m.end()) if para.find(")", m.end()) != -1 else len(para),
+            )
+            paren_seg = para[lp:rp] if lp != -1 else ""
+            is_parallel = len(nums) > 1 or len(list(CASE_PATTERN.finditer(paren_seg))) > 1
 
             for num in nums:
                 case_no = f"{resolved_court} {year} 年度{word}字第 {num} 號"
@@ -345,6 +354,7 @@ def extract_citations(
                     quote=quote,
                     case_id=cid,
                     fulltext_provider=fulltext_provider,
+                    is_parallel=is_parallel,
                 )
                 stance = vres.primary_stance
 

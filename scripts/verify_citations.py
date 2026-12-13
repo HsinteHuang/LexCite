@@ -73,11 +73,17 @@ def normalize_zh(text: str) -> str:
 # Step 1: Split citation quote & handle parallel citations (Rules 1-1..1-4)
 # ---------------------------------------------------------------------------
 
+_G1_CONNECTOR_RE = re.compile(r"^(?:惟|但|然|又|且|故|是以|從而|準此|申言之|此際)")
+
+
 def step1_extract_quote(paragraph: str, citation_match_start: int) -> str:
     """
-    Rule 1-1 / 1-2 / 1-3:
+    Rule 1-1 / 1-2 (G1) / 1-3:
     Given a paragraph and the character offset where a citation (or its enclosing parenthesis)
     starts, extract the quote by scanning backward to the previous '。' or paragraph start.
+    If the extracted sentence starts with a connector (惟/但/然/又/且/故/是以/從而/準此/申言之/此際),
+    extend backward sentence-by-sentence until paragraph start, another citation parenthesis,
+    or a sentence not starting with a connector.
     Each parallel citation in the same parenthesis gets its own independent verification call.
     """
     # If citation is inside parentheses e.g. （最高法院...、...意旨參照）, walk back to the '('
@@ -88,6 +94,18 @@ def step1_extract_quote(paragraph: str, citation_match_start: int) -> str:
     prev_period = paragraph.rfind("。", 0, anchor)
     start = prev_period + 1 if prev_period != -1 else 0
     quote = paragraph[start:anchor].strip()
+
+    # Rule 1-2 (G1): backward extension for connector-led sentences
+    while start > 0 and _G1_CONNECTOR_RE.match(quote):
+        prev2 = paragraph.rfind("。", 0, start - 1)
+        cand_start = prev2 + 1 if prev2 != -1 else 0
+        # Stop if crossing another citation parenthesis in the preceding sentence
+        preceding = paragraph[cand_start:start]
+        if re.search(r"(?:參照|可資參照|足資參照|意旨)?[）)]", preceding):
+            break
+        start = cand_start
+        quote = paragraph[start:anchor].strip()
+
     return quote
 
 
@@ -140,17 +158,20 @@ def build_fjud_direct_url(fjud_id: str) -> str:
 # Step 3: Check quote fidelity in cited judgment (Rules 3-1..3-4)
 # ---------------------------------------------------------------------------
 
-_CONNECTOR_PREFIX_RE = re.compile(r"^(?:又按|復按|末按|惟按|按|且|並|又|惟|然|則|是|故|而|經核)")
+_CONNECTOR_PREFIX_RE = re.compile(r"^(?:又按|復按|末按|惟按|次按|再按|按|且|並|又|惟|然|則|是|故|而|經核)")
+_CONCLUSION_PREFIX_RE = re.compile(r"^(?:故|是以|從而|準此|申言之)")
 
 
-def split_clauses(quote: str) -> list[str]:
+def split_clauses_with_meta(quote: str) -> list[tuple[str, bool]]:
     """
-    Rule 3-1: Split quote into independent propositions by '。', '；',
+    Rule 3-1 & 3-5①: Split quote into independent propositions by '。', '；',
     and major comma-delimited propositions when long.
+    Returns list of (clause_text, is_conclusion_prefix).
     """
     raw_parts = [p.strip() for p in re.split(r"[。；]+", quote or "") if p.strip()]
-    clauses: list[str] = []
+    clauses: list[tuple[str, bool]] = []
     for part in raw_parts:
+        is_conc_part = bool(_CONCLUSION_PREFIX_RE.match(part))
         # Strip leading rhetorical connectors that belong to the citing court
         cleaned = _CONNECTOR_PREFIX_RE.sub("", part).strip(" ，、：:")
         if len(cleaned) < 6:
@@ -161,22 +182,34 @@ def split_clauses(quote: str) -> list[str]:
         if len(cleaned) > 45 and len(sub_parts) >= 2:
             # Group short adjacent fragments (< 14 chars) with the next fragment
             buf = ""
-            for sp in sub_parts:
+            buf_conc = is_conc_part
+            for idx_sp, sp in enumerate(sub_parts):
+                sp_conc = (idx_sp == 0 and is_conc_part) or bool(_CONCLUSION_PREFIX_RE.match(sp))
                 sp_clean = _CONNECTOR_PREFIX_RE.sub("", sp).strip()
                 if not sp_clean:
                     continue
-                buf = f"{buf}，{sp_clean}" if buf else sp_clean
+                if not buf:
+                    buf = sp_clean
+                    buf_conc = sp_conc
+                else:
+                    buf = f"{buf}，{sp_clean}"
                 if len(buf) >= 16:
-                    clauses.append(buf)
+                    clauses.append((buf, buf_conc))
                     buf = ""
+                    buf_conc = False
             if buf:
                 if clauses and len(buf) < 12:
-                    clauses[-1] = f"{clauses[-1]}，{buf}"
+                    prev_txt, prev_conc = clauses[-1]
+                    clauses[-1] = (f"{prev_txt}，{buf}", prev_conc)
                 else:
-                    clauses.append(buf)
+                    clauses.append((buf, buf_conc))
         else:
-            clauses.append(cleaned)
+            clauses.append((cleaned, is_conc_part))
     return clauses
+
+
+def split_clauses(quote: str) -> list[str]:
+    return [c for c, _ in split_clauses_with_meta(quote)]
 
 
 def _find_clause_in_text(clause: str, norm_full: str) -> tuple[int, int, str | None] | None:
@@ -238,33 +271,47 @@ def _find_clause_in_text(clause: str, norm_full: str) -> tuple[int, int, str | N
 def step3_check_fidelity(
     quote: str,
     cited_fulltext: str,
+    is_parallel: bool = False,
 ) -> tuple[str, list[str], str | None, list[tuple[int, int, str]]]:
     """
-    Rule 3-1..3-4:
+    Rule 3-1..3-5 (G2):
     Returns (fidelity, missing_clauses, omitted_text, matched_spans).
     `matched_spans` is a list of (norm_start, norm_end, clause_text).
     """
-    clauses = split_clauses(quote)
-    if not clauses:
+    clauses_meta = split_clauses_with_meta(quote)
+    if not clauses_meta:
         return "not_found", [], None, []
+
+    # Rule 3-5①: Conclusion clause = clause starting with 故/是以/從而/準此/申言之, or last clause.
+    has_explicit_conc = any(is_c for _, is_c in clauses_meta)
+    conc_flags = [is_c for _, is_c in clauses_meta] if has_explicit_conc else [i == len(clauses_meta) - 1 for i in range(len(clauses_meta))]
 
     norm_full = normalize_zh(cited_fulltext)
     matched_spans: list[tuple[int, int, str]] = []
     missing_clauses: list[str] = []
     omitted_notes: list[str] = []
+    matched_conclusion = False
 
-    for clause in clauses:
+    for (clause, _), is_conc in zip(clauses_meta, conc_flags):
         res = _find_clause_in_text(clause, norm_full)
         if res is not None:
             s, e, omitted = res
             matched_spans.append((s, e, clause))
+            if is_conc:
+                matched_conclusion = True
             if omitted:
                 omitted_notes.append(omitted)
         else:
             missing_clauses.append(clause)
 
     if not matched_spans:
-        return "not_found", clauses, None, []
+        return "not_found", [c for c, _ in clauses_meta], None, []
+
+    if is_parallel and missing_clauses and matched_conclusion:
+        # Rule 3-5②: Parallel citation matching the conclusion clause -> 'full', note missing supported by parallel cases
+        omitted_notes.append("由並列他案支持")
+        omitted_text = "；".join(dict.fromkeys(omitted_notes)) if omitted_notes else None
+        return "full", missing_clauses, omitted_text, matched_spans
 
     omitted_text = "；".join(dict.fromkeys(omitted_notes)) if omitted_notes else None
     if not missing_clauses:
@@ -321,20 +368,23 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
     if re.search(r"本院之判斷|本院廢棄原審判決之理由|本院廢棄發回之理由|得心證之理由", win_before):
         return "sc_own"
 
-    # Rule 4-4: After lower-court reasoning ends, sentence or paragraph starting with '按'
-    # (allows optional section numbering like '四、按' or '（一）按').
+    # Rule 4-4 (G3): After lower-court reasoning ends, sentence or paragraph starting with '按'
+    # (allows optional section numbering like '四、按' or '（一）按'), as well as subsequent
+    # sentences in the same '按' paragraph (e.g. starting with '又'/'再'/'且'/'復'/'另')
+    # until '原審', '經核', or the next section heading. '上訴論旨' before '按' does not exclude it.
     _NUM_PREFIX = r"(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[）)]|[0-9]+[、.])?"
     last_period = norm_full.rfind("。", 0, start)
     sent_head = norm_full[last_period + 1 : min(len(norm_full), last_period + 12)]
     if re.match(rf"^{_NUM_PREFIX}(?:按|又按|復按|再按|末按|惟按)", sent_head):
         return "sc_own"
-    # Multi-sentence '按...' paragraph after any 原審 block has closed
     if last_open <= last_close:
         after_lower = win_before[max(last_close, 0) :]
-        if re.search(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按)", after_lower) and not re.search(
-            r"上訴論旨|據上論結|原審(?:係)?以[：:]?", after_lower
-        ):
-            return "sc_own"
+        an_matches = list(re.finditer(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按)", after_lower))
+        if an_matches:
+            since_an = after_lower[an_matches[-1].end() :]
+            next_section_re = r"。?(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[）)])"
+            if not re.search(r"原審|經核|據上論結", since_an) and not re.search(next_section_re, since_an):
+                return "sc_own"
 
     # Rule 4-5
     return "unknown"
@@ -413,6 +463,7 @@ def verify_citation(
     cited_fulltext: str | None = None,
     fulltext_provider: Callable[[str, str | None], str | None] | None = None,
     is_indirect_lower: bool = False,
+    is_parallel: bool = False,
 ) -> VerificationResult:
     """
     Execute Steps 2-5 of Citation_Verify_Rules.md for a single cited judgment.
@@ -433,7 +484,7 @@ def verify_citation(
             secondary_label=s_lbl,
         )
 
-    fidelity, missing, omitted, matched_spans = step3_check_fidelity(quote, text)
+    fidelity, missing, omitted, matched_spans = step3_check_fidelity(quote, text, is_parallel=is_parallel)
     if fidelity == "not_found":
         p_stance, m_lbl, s_lbl = step5_merge_stance("not_found", "unknown", is_indirect_lower)
         return VerificationResult(

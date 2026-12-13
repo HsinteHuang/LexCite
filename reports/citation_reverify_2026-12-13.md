@@ -1,24 +1,24 @@
 # LexCite 既有 7 件案件引用重新核對差異報告（2026-12-13 修訂版）
 
-依據修訂後 `Citation_Verify_Rules.md`（方案 B 與規則 4-6 勘誤）及 `scripts/verify_citations.py` 重新核對 `src/data/cases/*.json` 全部 7 件案件之引用結果（僅產出差異報告，待確認後再寫回其餘 6 件 JSON；`TNHV-113-上-127-20260210-1.json` 已於項目 9 以程式實跑結果更新）。
+依據修訂後 `Citation_Verify_Rules.md`（方案 B、規則 4-6 勘誤，及 G1/G2/G3 規則更新）及 `scripts/verify_citations.py` 重新核對 `src/data/cases/*.json` 全部 7 件案件之引用結果（僅產出差異報告，待確認後再寫回其餘 6 件 JSON；`TNHV-113-上-127-20260210-1.json` 已於項目 9 以程式實跑結果更新）。
 
 - **基準舊值來源**：全面改採第二批開始前 commit `097ad85` 之各案件 JSON `primaryStance`。
 - **站內已收錄案件先前誤判 `not_found` 之原因釐清**：`src/data/cases/*.json` 僅存摘要欄位（`overview`、`arguments`、`reasoning`），並無裁判全文 `jfull` 欄位。前版重跑腳本誤將摘要當作全文傳入 `step3_check_fidelity()`，導致 `TPHM-114-國審上重訴-4`、`TPDM-114-訴-51` 等引用比對失敗誤判為 `not_found`。修正後 `step2_fetch_cited_fulltext()` 僅採認 `jfull`（絕不以摘要代用），無全文時依規則 5-2 嚴格回傳 `unverified`。
-**總計**：掃描 7 件案件、共 **44 筆**引用；相較於 `097ad85` 舊值，立場變動或待補齊核對欄位共 **39 筆**（無全文者依規則 5-2 嚴格標為 `unverified`，不沿用舊 `aligned`）。
+**總計**：掃描 7 件案件、共 **44 筆**引用；相較於 `097ad85` 舊值，立場變動或待補齊核對欄位共 **38 筆**（無全文者依規則 5-2 嚴格標為 `unverified`，不沿用舊 `aligned`）。
 
 
 ## TNHV-113-上-127 程式實跑結果 vs. 規則第四節驗算樣本
 
-| 引用 ID | 程式 `fidelity` | 程式 `attribution` | 程式主標示 | 程式第二標示 | 第四節預期 | 一致 | 說明 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| `TPSV-107-台上-1445` | `partial` | `obiter` | `partial` | 附帶說明 | `partial` / `obiter` | ✅ | — |
-| `TPSV-105-台上-187` | `partial` | `lower_affirmed` | `partial` | 原審見解 | `partial` / `lower_affirmed` | ✅ | — |
-| `TPSV-95-台上-2653` | `partial` | `sc_own` | `partial` | — | `partial` / `sc_own` | ✅ | — |
-| `TPSV-83-台上-1606` | `partial` | `sc_own` | `partial` | — | `full` / `sc_own` | ⚠️ 差異 | 並列引文含「如僅為求與公路有最近之聯絡…」，83台上1606原文無該句故程式誠實判 partial |
-| `TPSV-109-台上-2488` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ | — |
-| `TPSV-109-台上-718` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ | — |
-| `TPSV-111-台上-77` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ | — |
-| `TPSV-110-台上-2771` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ | — |
+| 引用 ID | 程式 `fidelity` | 程式 `attribution` | 程式主標示 | 程式第二標示 | 第四節預期 | 一致 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: |
+| `TPSV-107-台上-1445` | `partial` | `obiter` | `partial` | 附帶說明 | `partial` / `obiter` | ✅ |
+| `TPSV-105-台上-187` | `partial` | `lower_affirmed` | `partial` | 原審見解 | `partial` / `lower_affirmed` | ✅ |
+| `TPSV-95-台上-2653` | `partial` | `sc_own` | `partial` | — | `partial` / `sc_own` | ✅ |
+| `TPSV-83-台上-1606` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ |
+| `TPSV-109-台上-2488` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ |
+| `TPSV-109-台上-718` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ |
+| `TPSV-111-台上-77` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ |
+| `TPSV-110-台上-2771` | `full` | `sc_own` | `aligned` | — | `full` / `sc_own` | ✅ |
 
 ## TNHV-113-上-127-20260210-1（臺灣高等法院 臺南分院 113 年度上字第 127 號民事判決）
 
@@ -28,13 +28,13 @@
 | `TPSV-107-台上-1445` | `aligned` | `partial` | `obiter` | `partial` | 附帶說明 | ⚠️ 變動 |
 | `TPSV-105-台上-187` | `aligned` | `partial` | `lower_affirmed` | `partial` | 原審見解 | ⚠️ 變動 |
 | `TPSV-95-台上-2653` | `partial` | `partial` | `sc_own` | `partial` | — | — |
-| `TPSV-83-台上-1606` | `aligned` | `partial` | `sc_own` | `partial` | — | ⚠️ 變動 |
+| `TPSV-83-台上-1606` | `aligned` | `full` | `sc_own` | `aligned` | — | — |
 | `TPSV-109-台上-2488` | `aligned` | `full` | `sc_own` | `aligned` | — | — |
 | `TPSV-109-台上-718` | `aligned` | `full` | `sc_own` | `aligned` | — | — |
 | `TPSV-111-台上-77` | `aligned` | `full` | `sc_own` | `aligned` | — | — |
 | `TPSV-110-台上-2771` | `aligned` | `full` | `sc_own` | `aligned` | — | — |
 
-- 小計：共 9 筆引用，差異/補欄 4 筆。
+- 小計：共 9 筆引用，差異/補欄 3 筆。
 
 ## TPDM-114-訴-51-20260416-2（臺灣臺北地方法院 114 年度訴字第 51 號刑事判決）
 
