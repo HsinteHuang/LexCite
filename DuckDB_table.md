@@ -209,3 +209,13 @@ print(top_cited)
 | **階段一：本機全庫轉檔與驗證** | 1. 保留 Google Drive 既有 369 檔 `.rar`（`52.43 GB`）不動作為冷備份。<br>2. 於**本機電腦**執行斷點續傳轉檔腳本，先產出 `judgments_fulltext/year=<YYYY>/<YYYYMM>.parquet`（Step 1），再衍生 3 張計量分析表（Step 2），完成後上傳至 Google Drive。 | 核對各月份與全庫總筆數 100% 一致，並抽樣驗證 `JFULL` 全文、單筆讀取延遲與引用抽取結果無誤。 |
 | **階段二：管線切換期** | 1. 改寫 `scripts/process_gdrive_queue.py` 改由 DuckDB 讀單月 Parquet 取單筆判決。<br>2. 更新 GCP `lexcite-opendata-sync` 流程為「每月全庫 `HEAD` 比對 `manifest.json` → 僅下載缺漏或 `Update` 月包 → 轉寫單月 Parquet 與更新 `jid_index` → 刪暫存 `.rar`」。 | 以 GitHub Actions 與 Cloud Run 實際跑通新案件建圖與月包增量／`Update` 覆蓋流程，確認無錯誤。 |
 | **階段三：雙軌維運／選擇性清理** | 確認階段一與階段二連續穩定運作後，可視需求決定是否保留 Google Drive 既有 369 檔 `.rar` 作為歷史冷備份（5 TB 空間下可安心保留，不強制刪除）。 | Google Drive 具備無損 Parquet（約 60～75 GB）與輕量 `jid_index/`（~0.15 GB），兼具網站極速取檔與跨 30 年計量分析能力。 |
+
+### 3. 本機目錄環境變數約定（Windows / `scripts/.env.sync`）
+
+本機轉檔與同步腳本統一透過以下環境變數讀取目錄路徑（大寫蛇形命名，與 `scripts/opendata_sync.py` 沿用慣例一致）：
+
+| 環境變數 | 用途說明 | 建議設定範例 |
+| :--- | :--- | :--- |
+| **`DOWNLOAD_DIR`**<br>*(或 **`RAR_DIR`**)* | 原始司法院 `.rar` 月包本機目錄（`opendata_sync.py` 既有變數；轉檔腳本優先讀 `RAR_DIR`，未設則 fallback 讀 `DOWNLOAD_DIR`） | `D:\LexCite\rar`（或 Google Drive 掛載路徑） |
+| **`PARQUET_DIR`** | DuckDB / Parquet 輸出與查詢目錄（內含 `judgments/`、`citation_edges/`、`statute_mentions/`、`judgments_fulltext/` 與 `synced_rar_manifest.json`） | `D:\LexCite\parquet`（建議放本機高速硬碟／SSD） |
+
