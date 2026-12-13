@@ -338,7 +338,13 @@ def extract_citations(
                 para.find("）", m.end()) if para.find("）", m.end()) != -1 else len(para),
                 para.find(")", m.end()) if para.find(")", m.end()) != -1 else len(para),
             )
-            paren_seg = para[lp:rp] if lp != -1 else ""
+            last_close = max(para.rfind("）", 0, m.start()), para.rfind(")", 0, m.start()))
+            paren_seg = para[lp:rp+1] if lp > last_close and rp < len(para) else ""
+            # Inline citations need the outcome following the docket number.
+            if not paren_seg:
+                suffix = re.split(r"。|[（(][^（）()]*參照[）)]", para[m.end():], 1)[0]
+                quote = quote + m.group() + suffix
+            local_context = quote + paren_seg
             is_parallel = len(nums) > 1 or len(list(CASE_PATTERN.finditer(paren_seg))) > 1
 
             for num in nums:
@@ -349,7 +355,7 @@ def extract_citations(
                 cid = re.sub(r"[^\w\u4e00-\u9fff-]+", "-", f"{resolved_court}-{year}-{word}-{num}").strip("-")
                 # Rule 1-3: verify each parallel citation independently
                 vres = infer_stance(
-                    para,
+                    local_context,
                     in_lower_block,
                     is_preamble,
                     quote=quote,

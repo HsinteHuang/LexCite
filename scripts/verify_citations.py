@@ -104,7 +104,14 @@ def step0_classify_citation_type(
       0-4: record (卷證引用: 筆錄、卷宗、證物、調閱…卷)
       0-5: unknown
     """
-    src = f"{quote} {paragraph}".strip()
+    # A Step 1 quote excludes the citation itself. Only attach its adjacent bracket.
+    src = (quote or paragraph).strip()
+    if quote and paragraph.count(src) == 1:
+        tail = paragraph.partition(src)[2]
+        bracket = re.match(r"\s*[（(][^（）()。]*[）)]", tail)
+        if bracket:
+            src += bracket.group()
+    src = normalize_zh(src)
 
     # 0-2 doctrine check first if explicit 意旨參照/參照 is present and NOT lower preamble
     has_doctrine_marker = bool(
@@ -125,10 +132,6 @@ def step0_classify_citation_type(
     if has_doctrine_marker:
         return "doctrine"
 
-    # 0-4 record (check before/alongside fact if explicit 筆錄/調閱卷宗)
-    if re.search(r"(?:筆錄|卷宗|證物)[^。]{0,20}(?:判決書|裁定)|調閱[^。]{0,20}卷", src):
-        return "record"
-
     # 0-3 fact (事實援引)
     if re.search(
         r"(?:經|業經)[^。]{0,80}(?:判決|裁定|案件)[^。]{0,40}(?:認定|確定|在案|有罪|無罪|判處|駁回|應給付|應連帶給付|犯[^。]{0,20}罪)"
@@ -137,6 +140,10 @@ def step0_classify_citation_type(
         src,
     ):
         return "fact"
+
+    # 0-4 record
+    if re.search(r"(?:筆錄|卷宗|證物)[^。]{0,20}(?:判決書|裁定)|調(?:閱|取)[^。]{0,40}卷", src):
+        return "record"
 
     # 0-5 unknown
     return "unknown"
@@ -166,6 +173,11 @@ def step1_extract_quote(paragraph: str, citation_match_start: int) -> str:
 
     prev_period = paragraph.rfind("。", 0, anchor)
     start = prev_period + 1 if prev_period != -1 else 0
+    # A previous citation in the same sentence ends the current lookback (G1).
+    previous = list(re.finditer(r"[（(][^（）()。]*參照[）)]", paragraph[start:anchor]))
+    if previous:
+        start += previous[-1].end()
+        return paragraph[start:anchor].strip()
     quote = paragraph[start:anchor].strip()
 
     # Rule 1-2 (G1): backward extension for connector-led sentences
@@ -304,6 +316,14 @@ def _find_clause_in_text(clause: str, norm_full: str) -> tuple[int, int, str | N
             if idx != -1:
                 return (idx, idx + len(cand), None)
 
+    # Match contrasting clauses across copula variants (為／係). Keep negation.
+    contrast = re.search(r"(非[^，。]{3,16})，(?:而)?[為係]([^，。]{4,16})(?:，|$)", norm_c)
+    if contrast:
+        left, right = map(re.escape, contrast.groups())
+        hit = re.search(left + r"，(?:而)?[為係]" + right, norm_full)
+        if hit:
+            return hit.start(), hit.end(), None
+
     # 2. Multi-fragment search (Rule 3-2): probe 3+ overlapping windows of 6-10 chars
     probe_src = norm_c_no_paren if len(norm_c_no_paren) >= 10 else norm_c
     win = min(10, max(6, len(probe_src) // 3))
@@ -321,9 +341,14 @@ def _find_clause_in_text(clause: str, norm_full: str) -> tuple[int, int, str | N
         if hit != -1:
             anchors.append((pos, hit))
 
-    # Require at least 2 distinct non-overlapping-ish fragments matching in order within a reasonable span (<= 350 chars),
-    # which also naturally detects Rule 3-4 parenthetical omissions in the cited original!
-    if len(anchors) >= 2 and anchors[-1][1] > anchors[0][1]:
+    # Overlapping probes must cover at least ten distinct characters. Otherwise
+    # one short common phrase can wrongly determine the speaker (e.g. 107台上1445).
+    min_shift = max(1, 10 - win)
+    if (
+        len(anchors) >= 2
+        and anchors[-1][1] - anchors[0][1] >= min_shift
+        and anchors[-1][0] - anchors[0][0] >= min_shift
+    ):
         first_hit = anchors[0][1]
         last_hit = anchors[-1][1] + win
         if 0 < last_hit - first_hit <= max(350, len(probe_src) * 3):
@@ -562,7 +587,10 @@ _FACT_CHARGE_PATTERNS = [
     r"無期徒刑",
     r"應連帶給付",
     r"應給付",
+    r"竊盜罪|侵占罪|傷害罪|殺人罪",
     r"有罪",
+    r"無罪",
+    r"駁回",
 ]
 
 
@@ -574,7 +602,7 @@ def _extract_fact_elements(quote: str) -> list[tuple[str, str]]:
     elements: list[tuple[str, str]] = []
     seen_labels: set[str] = set()
 
-    # 1. Masked or full person names (e.g. 李○穎, 郭俊谷, 車○寶)
+    # 1. Masked person names
     for m in re.finditer(r"([\u4e00-\u9fff])[○＊\*●]([\u4e00-\u9fff])", quote):
         lbl = m.group(0)
         if lbl not in seen_labels:
@@ -587,6 +615,8 @@ def _extract_fact_elements(quote: str) -> list[tuple[str, str]]:
         m = re.search(pat, quote)
         if m:
             lbl = m.group(0)
+            if any(previous.endswith(lbl) for previous in seen_labels):
+                continue
             if lbl not in seen_labels:
                 seen_labels.add(lbl)
                 # Normalize '犯詐欺取財罪' vs '詐欺取財'
@@ -609,59 +639,122 @@ def _extract_fact_elements(quote: str) -> list[tuple[str, str]]:
     return elements
 
 
-def _extract_fact_target_sections(cited_fulltext: str) -> str:
-    """
-    Rule F-2: Keep 主文, 犯罪事實/事實, and 理由中的認定,
-    filtering out party-allegation blocks (原告主張/被告則以/上訴人主張/辯護人辯稱).
-    """
-    norm = normalize_zh(cited_fulltext)
-    # Remove obvious party-allegation segments between '原告主張'/'上訴人主張' and next '。' or '經查'/'本院'
-    filtered = re.sub(
-        r"(?:原告|上訴人|被告|辯護人)(?:則以|主張|辯稱)[：:][^。]{0,400}。",
-        "。",
-        norm,
+def _fact_sections(text: str) -> tuple[str, str]:
+    """Separate the disposition and retain findings only (F-2)."""
+    norm = normalize_zh(text)
+    # Do not let attachments, party submissions or appeal instructions supply facts.
+    norm = re.split(r"如不服本判決|以上正本|附件[：:]|附錄本案|附錄論罪", norm, 1)[0]
+    disposition = re.search(r"主文[：:]?", norm)
+    if disposition:
+        norm = "主文" + norm[disposition.end():]
+    headings = re.compile(
+        r"主文|事實及理由|犯罪事實|事實與理由|(?<!犯罪)事實(?=[：:一二三壹貳])|理由[：:]?"
+        r"|上訴意旨|公訴意旨|起訴意旨|起訴書(?:所載|記載|略以|[：:])?|聲請簡易判決處刑意旨"
+        r"|(?:原告|被告|被上訴人|上訴人|辯護人|檢察官)(?:則以|主張|辯稱|抗辯|略以)"
+        r"|本院(?:認為|之判斷|判斷|查明)|經查|查明如下"
     )
-    return filtered
+    parts = headings.split(norm)
+    mode = None
+    orders, findings = [], []
+    for match, body in zip(headings.finditer(norm), parts[1:]):
+        key = match.group()
+        if key == "主文" and mode is None:
+            mode = "order"
+        elif key.startswith(("上訴意旨", "公訴", "起訴", "聲請", "原告", "被告", "上訴人", "被上訴人", "辯護人", "檢察官")):
+            mode = "exclude"
+        elif key.startswith(("本院", "經查", "查明")):
+            mode = "finding"
+        elif mode != "exclude" and key.startswith(("犯罪事實", "事實", "理由")):
+            mode = "finding"
+        if mode == "order":
+            orders.append(body)
+        elif mode == "finding":
+            findings.append(body)
+    return "。".join(orders), "。".join(orders + findings)
+
+
+def _outcome_conflict(quote: str, order: str) -> bool:
+    # A co-defendant's conviction cannot override this person's acquittal.
+    people = [pattern for label, pattern in _extract_fact_elements(quote)
+              if re.search(r"[○＊*●]", label)]
+    if len(people) == 1 and "無罪" in order:
+        individual = [part for part in re.split(r"[。；]", order) if re.search(people[0], part)]
+        if individual:
+            order = "。".join(individual)
+    # An appeal dismissal or a residual dismissal alone does not negate an award.
+    conviction = r"有罪|犯[^。，；]{1,24}罪|處(?:有期徒刑|無期徒刑|拘役|罰金)"
+    payment = r"應(?:連帶)?給付"
+    rejection = r"原告之訴(?:及假執行之聲請)?(?:均)?駁回|駁回原告之訴|^駁回[。]?$"
+    # An explicit different offence in a single-count disposition takes precedence
+    # over that offence merely appearing elsewhere in the reasons.
+    offence = r"詐欺取財罪|洗錢罪|竊盜罪|侵占罪|傷害罪|殺人罪"
+    alleged = set(re.findall(offence, quote))
+    decided = set(re.findall(offence, order))
+    if (len(alleged) == len(decided) == 1 and alleged != decided
+            and "犯" in order and "、" not in order):
+        return True
+    for positive, negative in ((conviction, "無罪"), (payment, rejection)):
+        pos, neg = re.search(positive, order), re.search(negative, order)
+        if neg and not pos and re.search(positive, quote):
+            return True
+        if pos and not neg and re.search(negative, quote):
+            return True
+    return False
 
 
 def stepF_verify_fact_support(
     quote: str,
     cited_fulltext: str,
+    *,
+    appeal_pending: bool | None = None,
+    is_record: bool = False,
 ) -> tuple[str, list[str], str | None, str]:
-    """
-    Rules F-1..F-4:
-    Returns (fact_support, missing_elements, note, source_location).
-    """
+    """F-1..F-4. Only a verified pending appeal can downgrade finality."""
+    quote = normalize_zh(quote)
+    order, target = ("", normalize_zh(cited_fulltext)) if is_record else _fact_sections(cited_fulltext)
+    if order and _outcome_conflict(quote, order):
+        return "not_supported", [], "主文結果與引文相反", "主文"
     elements = _extract_fact_elements(quote)
-    if not elements:
+    if not elements or not target:
         return "unverified", [], None, ""
 
-    target = _extract_fact_target_sections(cited_fulltext)
-    matched: list[str] = []
-    missing: list[str] = []
-    for lbl, pat in elements:
-        if re.search(pat, target):
-            matched.append(lbl)
-        else:
-            missing.append(lbl)
-
-    if not matched:
-        return "not_supported", missing, None, "主文／事實及理由"
-
-    # Rule F-4: Check if quote claims '確定' while cited judgment shows '得上訴'
+    target = target.replace("幫助犯", "幫助")
+    missing = [label for label, pattern in elements if not re.search(pattern, target)]
+    status = "supported" if not missing else "partial"
+    if len(missing) == len(elements):
+        status = "not_supported"
     note = None
-    if re.search(r"判決確定|已確定", quote) and re.search(r"得上訴|得提起上訴", target):
-        note = "引文稱確定但原文載明得上訴"
-        return "partial", missing, note, "主文／事實及理由"
-
-    if not missing:
-        return "supported", [], note, "主文／事實及理由"
-    return "partial", missing, note, "主文／事實及理由"
+    if re.search(r"(?:判決|裁定)(?:業已|已)?確定|已確定", quote):
+        note = "確定與否未查證"
+        if appeal_pending is True:
+            note = "引文稱確定，已查證仍在上訴中"
+            if status == "supported":
+                status = "partial"
+    return status, missing, note, "卷證" if is_record else "主文／事實及理由"
 
 
 # ---------------------------------------------------------------------------
 # End-to-end verification entry point
 # ---------------------------------------------------------------------------
+
+def _has_local_upper_judgment(case_id: str, fjud_id: str | None, cases_dir: pathlib.Path) -> bool:
+    """A linked appellate judgment establishes review, not a pending appeal."""
+    for path in cases_dir.glob("*.json"):
+        judgment = json.loads(path.read_text(encoding="utf-8"))
+        for ref in judgment.get("citations", []):
+            if ref.get("primaryStance") != "indirect_lower" and ref.get("citationType") != "procedural":
+                continue
+            query = urllib.parse.urlsplit(ref.get("fjudUrl") or "").query
+            jid = ref.get("fjudId") or urllib.parse.parse_qs(query).get("id", [None])[0]
+            if fjud_id and jid:
+                if fjud_id != jid:
+                    continue
+            elif not case_id or ref.get("id") != case_id:
+                continue
+            if any("提起上訴" in occ.get("excerpt", "") for occ in ref.get("occurrences", [])):
+                return True
+    return False
+
 
 def verify_citation(
     quote: str,
@@ -673,6 +766,8 @@ def verify_citation(
     is_parallel: bool = False,
     citation_type: str | None = None,
     paragraph: str = "",
+    appeal_pending: bool | None = None,
+    record_text: str | None = None,
 ) -> VerificationResult:
     """
     Execute Steps 0, 2-5 (or Step F for fact/record) of Citation_Verify_Rules.md.
@@ -683,6 +778,13 @@ def verify_citation(
         quote=quote,
         is_indirect_lower=is_indirect_lower,
     )
+
+    if ctype == "unknown" and not paragraph and not citation_type:
+        # Backwards-compatible API for callers supplying a bare doctrine quote.
+        ctype = "doctrine"
+
+    if ctype == "unknown":
+        return VerificationResult(citation_type=ctype, fidelity=None, attribution=None)
 
     if ctype == "procedural":
         return VerificationResult(
@@ -695,11 +797,15 @@ def verify_citation(
             secondary_label=None,
         )
 
-    text = cited_fulltext or step2_fetch_cited_fulltext(
-        case_id=case_id,
-        fjud_id=fjud_id,
-        fulltext_provider=fulltext_provider,
-    )
+    # Judgment text alone cannot establish the contents of a separate record.
+    if ctype == "record":
+        text = record_text
+    else:
+        text = cited_fulltext or step2_fetch_cited_fulltext(
+            case_id=case_id,
+            fjud_id=fjud_id,
+            fulltext_provider=fulltext_provider,
+        )
 
     if ctype in ("fact", "record"):
         if not text:
@@ -712,7 +818,11 @@ def verify_citation(
                 main_label="事實援引" if ctype == "fact" else "卷證引用",
                 secondary_label=FACT_SUPPORT_LABELS["unverified"],
             )
-        fsup, missing_els, note, src_loc = stepF_verify_fact_support(quote, text)
+        fsup, missing_els, note, src_loc = stepF_verify_fact_support(
+            quote, text, appeal_pending=appeal_pending, is_record=ctype == "record"
+        )
+        if note == "確定與否未查證" and _has_local_upper_judgment(case_id, fjud_id, CASES_DIR):
+            note = "站內有上級審裁判，確定與否未查證"
         return VerificationResult(
             citation_type=ctype,
             fact_support=fsup,
@@ -726,7 +836,6 @@ def verify_citation(
             source_location=src_loc,
         )
 
-    # doctrine or unknown -> Steps 2-5
     if not text:
         p_stance, m_lbl, s_lbl = step5_merge_stance("unverified", "unknown", is_indirect_lower)
         return VerificationResult(

@@ -18,15 +18,16 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from verify_citations import step1_extract_quote, verify_citation  # noqa: E402
+from verify_citations import step1_extract_quote, verify_citation, stepF_verify_fact_support  # noqa: E402
 
 
 # Verbatim structural excerpts from cited Supreme Court judgments (source URL & section noted)
 FIXTURE_TEXTS = {
     # Source: 司法院裁判書系統 TPSV,107,台上,1445,20190612,1（程序駁回後「末查……附此敘明」，依原文查證紀錄）
     "TPSV-107-台上-1445": (
-        "理由：上訴人對原審判決提起上訴，未具體表明原判決違背法令之處，其上訴自非合法。"
-        "末查，若主張有通行權之人或異議之人請求對特定之處所及方法確認其有無通過之權時，即非形成之訴，而係確認之訴，法院應受其聲明所拘束，附此敘明。"
+        "依首揭說明，應認其上訴為不合法。末查上訴人於第一審原以……"
+        "其先、備位之訴，既均以特定部分土地為請求範圍，即非形成之訴，而係確認之訴，法院應受其聲明所拘束。"
+        "……原審自無從就該先位之訴為審理、判決，附此敘明。"
     ),
     # Source: 元照出版 https://www.angle.com.tw/news/post27.aspx?ip=7554 & 司法院 TPSV,105,台上,187,20160127（「原審以：……為其心證之所由得」）
     "TPSV-105-台上-187": (
@@ -196,6 +197,62 @@ class TestVerifyCitations(unittest.TestCase):
         self.assertEqual(res.fidelity, "unverified")
         self.assertEqual(res.primary_stance, "unverified")
 
+    def test_mixed_paragraph_uses_own_citation(self):
+        first = "法律見解（最高法院113年度台簡上字第22號判決意旨參照）"
+        second = "經原法院114年度審金訴字第1411號刑事判決在案"
+        for sep in ("。", "，"):
+            para = first + sep + second
+            res = verify_citation(second, "B", paragraph=para)
+            self.assertEqual(res.citation_type, "fact")
+            self.assertEqual(verify_citation("法律見解", "A", paragraph=para).citation_type, "doctrine")
+            self.assertNotIn("參照", step1_extract_quote(para, para.index("114年度")))
+
+    def test_finality_requires_evidence(self):
+        quote = "李○穎幫助犯詐欺取財罪，經刑事判決確定"
+        for charge in ("幫助犯", "幫助"):
+            text = f"主文李＊穎{charge}詐欺取財罪。理由略。如不服本判決，本件得上訴。"
+            self.assertEqual(stepF_verify_fact_support(quote, text)[:3],
+                             ("supported", [], "確定與否未查證"))
+            self.assertEqual(stepF_verify_fact_support(quote, text, appeal_pending=True)[0], "partial")
+
+    def test_conflicting_dispositions(self):
+        for quote, order in (
+            ("李○穎犯三人以上共同詐欺取財罪", "李○穎無罪"),
+            ("李○穎犯詐欺取財罪", "李○穎犯竊盜罪"),
+            ("李○穎犯詐欺取財罪", "李○穎無罪。郭○谷犯詐欺取財罪"),
+            ("李○穎應給付300元", "原告之訴及假執行之聲請均駁回"),
+            ("李○穎無罪", "李○穎犯竊盜罪"),
+        ):
+            text = f"被告李○穎 主 文 {order}。理由：公訴意旨略以：{quote}。"
+            with self.subTest(order=order):
+                result = stepF_verify_fact_support(quote, text)
+                self.assertEqual(result[0], "not_supported")
+                self.assertEqual(result[3], "主文")
+
+    def test_only_findings_supply_facts(self):
+        for marker in ("公訴意旨", "起訴書記載", "原告主張", "被告辯稱"):
+            text = f"被告李○穎 主文上訴駁回。理由：{marker}略以：有爭議。李○穎應給付300元。"
+            self.assertEqual(stepF_verify_fact_support("李○穎應給付300元", text)[0], "not_supported")
+            self.assertEqual(stepF_verify_fact_support("李○穎應給付300元",
+                             text + "經查，李○穎應給付300元。")[0], "supported")
+
+    def test_partial_dismissal_preserves_award(self):
+        text = "主文：李○穎應給付300元。原告其餘之訴駁回。"
+        self.assertEqual(stepF_verify_fact_support("李○穎應給付300元", text)[0], "supported")
+
+    def test_record_requires_separate_source(self):
+        quote = "調閱他案卷宗，李○穎應給付300元"
+        result = verify_citation(quote, "B", cited_fulltext="主文李○穎應給付300元。")
+        self.assertEqual(result.fact_support, "unverified")
+
+    def test_local_appeal_is_not_pending_proof(self):
+        from unittest.mock import patch
+        quote = "經刑事判決確定，李○穎犯竊盜罪"
+        with patch("verify_citations._has_local_upper_judgment", return_value=True):
+            result = verify_citation(quote, "B", cited_fulltext="主文李○穎犯竊盜罪。")
+        self.assertEqual(result.fact_support, "supported")
+        self.assertIn("上級審", result.omitted_text)
+
     def test_step0_four_types_and_step_f(self):
         from verify_citations import step0_classify_citation_type
 
@@ -237,8 +294,9 @@ class TestVerifyCitations(unittest.TestCase):
         )
         res_316 = verify_citation(p_316, "TPHV-111-上-316", cited_fulltext=ft_316, paragraph=p_316)
         self.assertEqual(res_316.citation_type, "fact")
-        self.assertEqual(res_316.fact_support, "supported")
-        self.assertEqual(res_316.primary_stance, "aligned")
+        self.assertEqual(res_316.fact_support, "partial")
+        self.assertEqual(res_316.missing_clauses, ["唐○雄"])
+        self.assertEqual(res_316.primary_stance, "partial")
 
         # 0-4 record
         p_rec = "調閱臺灣臺北地方法院110年度訴字第100號卷宗，認該事件筆錄、判決書足資佐證。"
