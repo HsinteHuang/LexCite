@@ -56,6 +56,51 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
+      - name: Checkout screenshots for GAS queue sync
+        if: vars.NEXT_PUBLIC_GAS_QUEUE_URL != ''
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: public/screenshots
+
+      - name: Mark graphed queue items done when screenshots exist
+        if: vars.NEXT_PUBLIC_GAS_QUEUE_URL != ''
+        env:
+          NEXT_PUBLIC_GAS_QUEUE_URL: ${{ vars.NEXT_PUBLIC_GAS_QUEUE_URL }}
+          GAS_ADMIN_KEY: ${{ secrets.GAS_ADMIN_KEY }}
+        run: |
+          if [ -z "$GAS_ADMIN_KEY" ]; then
+            echo "GAS_ADMIN_KEY not set. Skipping."
+            exit 0
+          fi
+          python3 - << 'PY'
+          import json, os, pathlib, urllib.request
+
+          gas_url = os.environ["NEXT_PUBLIC_GAS_QUEUE_URL"].strip()
+          admin_key = os.environ["GAS_ADMIN_KEY"].strip()
+          req = urllib.request.Request(gas_url, headers={"User-Agent": "LexCite-Deploy/1.0"})
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+
+          graphed = [x for x in (data.get("pendingItems") or []) if x.get("status") == "graphed"]
+          print(f"Found {len(graphed)} graphed items in GAS queue.")
+          for item in graphed:
+              jid = (item.get("fjudId") or "").strip()
+              slug = jid.replace(",", "-")
+              shot_dir = pathlib.Path("public/screenshots") / slug
+              if not shot_dir.is_dir() or not any(shot_dir.glob("*.png")):
+                  continue
+              body = json.dumps({"action": "mark_done", "adminKey": admin_key, "fjudId": jid}).encode("utf-8")
+              post = urllib.request.Request(
+                  gas_url,
+                  data=body,
+                  headers={"Content-Type": "text/plain;charset=utf-8", "User-Agent": "LexCite-Deploy/1.0"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(post, timeout=30) as resp:
+                  res = json.loads(resp.read().decode("utf-8"))
+              print(f"mark_done {jid}: {res}")
+          PY
+
       - name: Prune old workflow runs (keep latest 5 completed)
         if: always()
         env:
