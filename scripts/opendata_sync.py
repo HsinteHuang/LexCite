@@ -160,19 +160,28 @@ def get_gdrive_credentials():
         oauth_info = None
 
     if oauth_info:
-        from google.auth.transport.requests import Request
-        from google.oauth2.credentials import Credentials
+        required_oauth = ("refresh_token", "client_id", "client_secret")
+        missing_keys = [k for k in required_oauth if not oauth_info.get(k)]
+        if missing_keys:
+            print(
+                f"[WARN] GDRIVE_OAUTH_JSON is missing required field(s): {', '.join(missing_keys)} "
+                "(looks like an OAuth client secret file instead of an authorized token JSON from `--auth`). "
+                "Falling back to GDRIVE_SERVICE_ACCOUNT_JSON if configured."
+            )
+        else:
+            from google.auth.transport.requests import Request
+            from google.oauth2.credentials import Credentials
 
-        creds = Credentials(
-            token=None,
-            refresh_token=oauth_info["refresh_token"],
-            token_uri=oauth_info.get("token_uri", "https://oauth2.googleapis.com/token"),
-            client_id=oauth_info["client_id"],
-            client_secret=oauth_info["client_secret"],
-            scopes=["https://www.googleapis.com/auth/drive"],
-        )
-        creds.refresh(Request())
-        return creds
+            creds = Credentials(
+                token=None,
+                refresh_token=oauth_info["refresh_token"],
+                token_uri=oauth_info.get("token_uri", "https://oauth2.googleapis.com/token"),
+                client_id=oauth_info["client_id"],
+                client_secret=oauth_info["client_secret"],
+                scopes=["https://www.googleapis.com/auth/drive"],
+            )
+            creds.refresh(Request())
+            return creds
 
     sa_file = os.environ.get("GDRIVE_SERVICE_ACCOUNT_FILE", "").strip()
     sa_raw = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
