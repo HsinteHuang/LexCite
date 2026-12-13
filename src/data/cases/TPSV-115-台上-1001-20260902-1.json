@@ -55,7 +55,16 @@
     "totalCitations": 1,
     "alignedCount": 0,
     "partialCount": 0,
-    "indirectLowerCount": 1
+    "indirectLowerCount": 1,
+    "lowerAffirmedCount": 0,
+    "notFoundCount": 0,
+    "unverifiedCount": 0,
+    "fidelityCounts": {
+      "unverified": 1
+    },
+    "attributionCounts": {
+      "unknown": 1
+    }
   },
   "citations": [
     {
@@ -85,7 +94,12 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     }
   ]
 }

@@ -65,9 +65,18 @@
   ],
   "stats": {
     "totalCitations": 11,
-    "alignedCount": 10,
-    "partialCount": 1,
-    "indirectLowerCount": 0
+    "alignedCount": 0,
+    "partialCount": 0,
+    "indirectLowerCount": 0,
+    "lowerAffirmedCount": 0,
+    "notFoundCount": 0,
+    "unverifiedCount": 11,
+    "fidelityCounts": {
+      "unverified": 11
+    },
+    "attributionCounts": {
+      "unknown": 11
+    }
   },
   "citations": [
     {
@@ -76,7 +85,7 @@
       "rocDate": "民國 113 年 09 月 27 日",
       "court": "臺灣臺北地方法院",
       "caseCategory": "民事判決",
-      "primaryStance": "partial",
+      "primaryStance": "unverified",
       "summary": "本案第一審原審判決（一部維持、一部廢棄）。本院維持原審准許撤銷系爭贈與、塗銷李○潔移轉登記及代位李○輝請求李○靜移轉登記部分；僅就原判決主文第三項後段命李○潔「回復登記為李○靜所有」部分，認塗銷後無須再為回復登記而廢棄改判駁回。",
       "relatedIssue": "爭點 3｜撤銷贈與後塗銷、回復登記及代位返還之請求",
       "relatedArgument": "論點三｜塗銷後即回復原狀，無須再為回復登記（四、㈡、5～7、五）",
@@ -104,7 +113,12 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPHV-111-上-316",
@@ -112,7 +126,7 @@
       "rocDate": "民國 112 年 08 月 14 日",
       "court": "臺灣高等法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採認該前案確定判決所認定之事實與債權內容，確認唐○雄因李○輝拆除及無權占有○○街 3 樓房屋而取得如附表編號 1、2 所示損害賠償債權（發生於 109 年 5 月至 9 月間）。",
       "relatedIssue": "爭點 2｜無償贈與是否害及既有債權與轉得人惡意",
       "relatedArgument": "論點二｜詐害債權無償贈與之撤銷與惡意轉得人（四、㈡、1～4）",
@@ -140,7 +154,12 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPHV-111-家上更一-16",
@@ -148,7 +167,7 @@
       "rocDate": "民國 112 年 03 月 29 日",
       "court": "臺灣高等法院",
       "caseCategory": "家事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採認該前案確定判決並調閱全卷核閱無誤，確認陳○昀等 3 人因李○霆帳戶遭提領而對李○輝、李○靜取得連帶賠償債權 482 萬 2,500 元本息（發生於 105 年 9 月間）。",
       "relatedIssue": "爭點 2｜無償贈與是否害及既有債權與轉得人惡意",
       "relatedArgument": "論點二｜詐害債權無償贈與之撤銷與惡意轉得人（四、㈡、1～4）",
@@ -176,14 +195,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPDV-106-重訴-643",
       "caseNumber": "臺灣臺北地方法院 106 年度重訴字第 643 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "駁回上訴人稱該案筆錄及判決書不足認定借名登記之抗辯；本院調取原法院 643 號事件全卷核閱無訛，採信李○靜於該案準備程序之證述與李○輝主張，認定兩人已自認系爭房地屬借名登記。",
       "relatedIssue": "爭點 1｜借名登記關係與禁反言原則",
       "relatedArgument": "論點一｜借名登記成立及禁反言原則（四、㈠）",
@@ -211,14 +235,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-107-台上-521",
       "caseNumber": "最高法院 107 年度台上字第 521 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，闡明借名登記未訂立書面契約時，得依出資、管理使用收益及持有權狀等客觀事實推定合意存在。",
       "relatedIssue": "爭點 1｜借名登記關係與禁反言原則",
       "relatedArgument": "論點一｜借名登記成立及禁反言原則（四、㈠）",
@@ -232,14 +261,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-110-台上-1323",
       "caseNumber": "最高法院 110 年度台上字第 1323 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，認證明借名登記契約成立之證據不以直接證據為限，得憑所有權能行使與負擔義務等間接事實推理證明。",
       "relatedIssue": "爭點 1｜借名登記關係與禁反言原則",
       "relatedArgument": "論點一｜借名登記成立及禁反言原則（四、㈠）",
@@ -253,14 +287,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPDV-107-家繼訴-81",
       "caseNumber": "臺灣臺北地方法院 107 年度家繼訴字第 81 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "家事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "本院調取原法院 107 年度家繼訴字第 81 號全卷核閱無誤，採信上訴人於該案言詞辯論筆錄中自承系爭房地係李○輝所有而登記在李○靜名下之陳述。",
       "relatedIssue": "爭點 1｜借名登記關係與禁反言原則",
       "relatedArgument": "論點一｜借名登記成立及禁反言原則（四、㈠）",
@@ -281,14 +320,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-109-台上-201",
       "caseNumber": "最高法院 109 年度台上字第 201 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，依民事訴訟誠信原則與禁反言法理，認當事人受前訴訟程序實體法律關係主張拘束，不得於後訴訟任意翻異。",
       "relatedIssue": "爭點 1｜借名登記關係與禁反言原則",
       "relatedArgument": "論點一｜借名登記成立及禁反言原則（四、㈠）",
@@ -302,14 +346,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-113-台上-1624",
       "caseNumber": "最高法院 113 年度台上字第 1624 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，認民法第 244 條第 1 項詐害債權之判斷，應自債務人全部財產觀察其行為是否致責任財產減少而使債權難獲清償。",
       "relatedIssue": "爭點 2｜無償贈與是否害及既有債權與轉得人惡意",
       "relatedArgument": "論點二｜詐害債權無償贈與之撤銷與惡意轉得人（四、㈡、1～4）",
@@ -323,14 +372,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-114-台上-2238",
       "caseNumber": "最高法院 114 年度台上字第 2238 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，確認債務人無償行為是否有害及債權應「以其行為時定之」，進而駁回上訴人以確認債權判決確定晚於贈與時點為由之抗辯。",
       "relatedIssue": "爭點 2｜無償贈與是否害及既有債權與轉得人惡意",
       "relatedArgument": "論點二｜詐害債權無償贈與之撤銷與惡意轉得人（四、㈡、1～4）",
@@ -344,14 +398,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-112-台上-704",
       "caseNumber": "最高法院 112 年度台上字第 704 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "完全採納該判決意旨，認不動產所有權移轉登記經塗銷後即回復原所有權人狀態，無須再為回復登記行為，據此認定被上訴人請求李○潔回復登記部分欠缺權利保護要件而廢棄原審該部分判決。",
       "relatedIssue": "爭點 3｜撤銷贈與後塗銷、回復登記及代位返還之請求",
       "relatedArgument": "論點三｜塗銷後即回復原狀，無須再為回復登記（四、㈡、5～7、五）",
@@ -365,7 +424,12 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     }
   ]
 }

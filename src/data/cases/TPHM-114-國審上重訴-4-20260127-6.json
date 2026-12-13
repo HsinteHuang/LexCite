@@ -69,9 +69,18 @@
   ],
   "stats": {
     "totalCitations": 5,
-    "alignedCount": 3,
-    "partialCount": 1,
-    "indirectLowerCount": 1
+    "alignedCount": 0,
+    "partialCount": 0,
+    "indirectLowerCount": 1,
+    "lowerAffirmedCount": 0,
+    "notFoundCount": 0,
+    "unverifiedCount": 4,
+    "fidelityCounts": {
+      "unverified": 5
+    },
+    "attributionCounts": {
+      "unknown": 5
+    }
   },
   "citations": [
     {
@@ -101,14 +110,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-113-台上-2373",
       "caseNumber": "最高法院 113 年度台上字第 2373 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "完全採納該判決意旨，確立第二審對國民法官參審第一審量刑應予高度尊重，除非有量刑違法或例外重要情狀疏漏誤認，否則不宜以職業法官自身量刑替代第一審量刑。",
       "relatedIssue": "爭點 1｜國民法官參審判決之二審量刑審查標準",
       "relatedArgument": "論點一｜國民法官案件量刑審查與適法量刑幅度（六、㈢）",
@@ -122,14 +136,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-113-台上-4487",
       "caseNumber": "最高法院 113 年度台上字第 4487 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決所揭櫫之「適法量刑幅度」判斷基準，兼自實然面過往量刑區間與應然面犯罪情狀檢驗原審量處無期徒刑是否逸脫裁量界限。",
       "relatedIssue": "爭點 2｜被告劉○萱無期徒刑之適法量刑幅度與兒童最佳利益",
       "relatedArgument": "論點一｜國民法官案件量刑審查與適法量刑幅度（六、㈢）",
@@ -143,14 +162,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-111-台上-700",
       "caseNumber": "最高法院 111 年度台上字第 700 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，闡明《兒童權利公約》「兒童最佳利益」於司法裁判具有普遍適用性，並非與其他量刑因子處於同等份量級別，應依個案情節優先考量並整體評判。",
       "relatedIssue": "爭點 2｜被告劉○萱無期徒刑之適法量刑幅度與兒童最佳利益",
       "relatedArgument": "論點二｜兒童最佳利益原則融入量刑審酌（六、㈢、6～7）",
@@ -164,14 +188,19 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-102-台上-170",
       "caseNumber": "最高法院 102 年度台上字第 170 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "partial",
+      "primaryStance": "unverified",
       "summary": "部分支持該判決意旨：認同檢察官依告訴人請求提起上訴時，在法無明文禁止下尚不得認其上訴「不合法」；惟本院進一步限縮其適用效果，認檢察官若於求刑後無重大量刑基礎變更，於實體審酌上仍應受「禁反言原則」拘束而認其上訴無理由。",
       "relatedIssue": "爭點 3｜檢察官量刑上訴與禁反言原則",
       "relatedArgument": "論點三｜檢察官量刑上訴與禁反言原則（七、㈢、1）",
@@ -185,7 +214,12 @@
         }
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudPdfUrl": null,
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     }
   ]
 }

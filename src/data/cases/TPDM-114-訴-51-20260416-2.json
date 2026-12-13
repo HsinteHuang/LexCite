@@ -58,9 +58,18 @@
   ],
   "stats": {
     "totalCitations": 8,
-    "alignedCount": 8,
+    "alignedCount": 0,
     "partialCount": 0,
-    "indirectLowerCount": 0
+    "indirectLowerCount": 0,
+    "lowerAffirmedCount": 0,
+    "notFoundCount": 0,
+    "unverifiedCount": 8,
+    "fidelityCounts": {
+      "unverified": 8
+    },
+    "attributionCounts": {
+      "unknown": 8
+    }
   },
   "citations": [
     {
@@ -68,7 +77,7 @@
       "caseNumber": "臺灣臺北地方法院 113 年度國審訴字第 1 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "事實欄引用本院另案對合作保母劉彩萱涉凌虐致死等案件之第一審判決結果，作為本案事實背景基礎。",
       "occurrences": [
         {
@@ -82,14 +91,19 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 1｜被告是否對劉童負有保證人地位及防免危險之注意義務",
-      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）"
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPHM-114-國審上重訴-4",
       "caseNumber": "臺灣高等法院 114 年度國審上重訴字第 4 號",
       "court": "臺灣高等法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "事實欄引用臺灣高等法院駁回劉彩萱上訴之第二審判決，說明另案審理進度與事實認定。",
       "occurrences": [
         {
@@ -106,14 +120,19 @@
       "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）",
       "localSlug": "TPHM-114-國審上重訴-4-20260127-6",
       "fjudId": "TPHM,114,國審上重訴,4,20260127,6",
-      "rocDate": "民國 115 年 01 月 27 日"
+      "rocDate": "民國 115 年 01 月 27 日",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSM-110-台上-183",
       "caseNumber": "最高法院 110 年度台上字第 183 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，闡明過失犯注意義務之違反，須以行為人客觀上有預見可能且具防止避免之可能性為要件。",
       "occurrences": [
         {
@@ -127,14 +146,19 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 1｜被告是否負有注意義務及預見可能性",
-      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）"
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSM-112-台上-1663",
       "caseNumber": "最高法院 112 年度台上字第 1663 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "採納該判決意旨，說明不純正不作為犯之「保證人地位」來源，以及違反注意義務與結果間具相當因果關係時應負過失責任。",
       "occurrences": [
         {
@@ -148,14 +172,19 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 2｜被告之不作為是否具保證人地位並與死亡結果具相當因果關係",
-      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）"
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSM-112-台上-5249",
       "caseNumber": "最高法院 112 年度台上字第 5249 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "與 112 年度台上字第 1663 號合併援引，採為判斷保證人地位、危險源監督義務及過失不純正不作為犯相當因果關係之依據。",
       "occurrences": [
         {
@@ -169,14 +198,19 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 2｜被告之不作為是否具保證人地位並與死亡結果具相當因果關係",
-      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）"
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSM-40-台上-86",
       "caseNumber": "最高法院 40 年台上字第 86 號",
       "court": "最高法院",
       "caseCategory": "刑事判例",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "於無罪部分採納該判例意旨，重申犯罪事實應依證據認定，證據不足時不得以推測或擬制之方法作為裁判基礎。",
       "occurrences": [
         {
@@ -190,14 +224,19 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
-      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）"
+      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSM-76-台上-4986",
       "caseNumber": "最高法院 76 年台上字第 4986 號",
       "court": "最高法院",
       "caseCategory": "刑事判例",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "於無罪部分採納該判例意旨，闡明無論直接或間接證據，皆須達通常一般人均不致有所懷疑之確信程度，否則應諭知無罪。",
       "occurrences": [
         {
@@ -211,14 +250,19 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
-      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）"
+      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     },
     {
       "id": "TPSM-92-台上-128",
       "caseNumber": "最高法院 92 年台上字第 128 號",
       "court": "最高法院",
       "caseCategory": "刑事判例",
-      "primaryStance": "aligned",
+      "primaryStance": "unverified",
       "summary": "於無罪部分採納該判例意旨，確認檢察官對犯罪事實負實質舉證責任，基於無罪推定原則，舉證不足應為無罪判決。",
       "occurrences": [
         {
@@ -232,7 +276,12 @@
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
-      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）"
+      "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
+      "fidelity": "unverified",
+      "attribution": "unknown",
+      "missingClauses": [],
+      "omittedText": null,
+      "sourceLocation": ""
     }
   ]
 }

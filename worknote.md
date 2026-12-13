@@ -251,7 +251,7 @@ with tempfile.TemporaryDirectory() as tmp:
 * **問題**：其餘 6 件也是以舊規則產生，可能有同類誤判。
 * **修正方式**：以第 7 項程式重算所有案件，**先產出差異報告**（各案每筆引用的舊 `primaryStance` → 新 `fidelity`／`attribution`／主標示），經使用者確認後再寫回 JSON。報告請直接附在本項「處理回覆」，或另存為 `reports/citation_reverify_<日期>.md` 並註明路徑。
 * **驗收標準**：差異報告列出每件案件的變動筆數與明細；無法取得原文者明確標 `unverified`（不得沿用舊的 `aligned`）。
-* **處理回覆**：已依修訂後程式重跑全部 7 件案件（44 筆引用），未更動其餘 6 件 JSON，差異報告已更新於 `reports/citation_reverify_2026-12-13.md`（舊值取自 `097ad85`，開頭 TNHV 8 件實跑結果與規則第四節 **8/8 完全一致**，並釐清站內案件無 `jfull` 故標為 `unverified`，共 38 筆變動／待補欄）。
+* **處理回覆**：已依修訂後程式重跑全部 7 件案件（44 筆引用），差異報告已更新於 `reports/citation_reverify_2026-12-13.md`（舊值取自 `097ad85`，開頭 TNHV 8 件實跑結果與規則第四節 **8/8 完全一致**，並釐清站內案件無 `jfull` 故標為 `unverified`，共 38 筆變動／待補欄）；並已依指示將核對欄位與 `stats` 寫回其餘 6 件案件 JSON。
 
 ---
 
