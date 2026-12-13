@@ -71,22 +71,22 @@
   ],
   "stats": {
     "totalCitations": 9,
-    "alignedCount": 5,
-    "partialCount": 3,
+    "alignedCount": 4,
+    "partialCount": 4,
     "indirectLowerCount": 1,
     "lowerAffirmedCount": 0,
     "notFoundCount": 0,
     "unverifiedCount": 0,
     "fidelityCounts": {
-      "full": 5,
-      "partial": 3,
-      "unverified": 1
+      "unverified": 1,
+      "partial": 4,
+      "full": 4
     },
     "attributionCounts": {
-      "sc_own": 6,
-      "lower_affirmed": 1,
+      "unknown": 1,
       "obiter": 1,
-      "unknown": 1
+      "lower_affirmed": 1,
+      "sc_own": 6
     }
   },
   "citations": [
@@ -130,7 +130,7 @@
       "attribution": "unknown",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "原審第一審判決（尚未取得全文比對）"
+      "sourceLocation": ""
     },
     {
       "id": "TPSV-107-台上-1445",
@@ -157,10 +157,10 @@
       "fidelity": "partial",
       "attribution": "obiter",
       "missingClauses": [
-        "民法第779條第4項之立法理由段"
+        "民法第779條第4項之立法理由係為解決排水問題，屬形成之訴"
       ],
       "omittedText": null,
-      "sourceLocation": "程序駁回後之附帶說明（末查…附此敘明）"
+      "sourceLocation": "理由"
     },
     {
       "id": "TPSV-105-台上-187",
@@ -187,10 +187,10 @@
       "fidelity": "partial",
       "attribution": "lower_affirmed",
       "missingClauses": [
-        "故鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地"
+        "鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地"
       ],
       "omittedText": null,
-      "sourceLocation": "原審以…為其心證之所由得（經核於法並無違誤）"
+      "sourceLocation": "內文段落"
     },
     {
       "id": "TPSV-95-台上-2653",
@@ -198,7 +198,7 @@
       "court": "最高法院",
       "caseCategory": "民事判決",
       "primaryStance": "partial",
-      "summary": "原文僅包含「如僅為求與公路有最近之聯絡或便利之通行，而鄰地已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地」之最高法院見解；前段「目的不在解決建築問題、不得僅以建築法規立論」並不在本案原文中，故歸類為「部分支持」。",
+      "summary": "最高法院本院見解（部分支持）：該判決原文僅就「民法第 787 條第 1 項所定通行權之目的在解決與公路無適宜聯絡土地之通行問題，如僅為求與公路有最近之聯絡或便利之通行，尚不得依該規定主張通行他人之土地」有所闡述；至原判決所引建築法規立論基礎及鄰地已有通路能通行汽車等語，該判決原文並無記載。",
       "occurrences": [
         {
           "section": "貳、實體部分 六、㈢",
@@ -217,17 +217,19 @@
       "fidelity": "partial",
       "attribution": "sc_own",
       "missingClauses": [
-        "其目的既不在解決土地之建築問題，自不能僅以建築法或建築技術上之規定為立論之基礎，並應限於必要程度，選擇鄰地損害最少之處所為之"
+        "其目的既不在解決土地之建築問題，自不能僅以建築法或建築技術上之規定為立論之基礎",
+        "應限於必要程度，選擇鄰地損害最少之處所為之",
+        "鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地"
       ],
       "omittedText": null,
-      "sourceLocation": "按…（最高法院見解）"
+      "sourceLocation": "內文段落"
     },
     {
       "id": "TPSV-83-台上-1606",
       "caseNumber": "最高法院 83 年度台上字第 1606 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "aligned",
+      "primaryStance": "partial",
       "summary": "與 105 年度台上字第 187 號等判決合併援引，採為鄰地通行權應限於必要程度且不得僅以建築技術規定立論之依據。",
       "occurrences": [
         {
@@ -244,11 +246,14 @@
       "relatedArgument": "論點二｜現有 2 公尺通路已足供通常使用，非屬袋地",
       "fjudId": "TPSV,83,台上,1606,19940624,1",
       "rocDate": "民國 83 年 06 月 24 日",
-      "fidelity": "full",
+      "fidelity": "partial",
       "attribution": "sc_own",
-      "missingClauses": [],
+      "missingClauses": [
+        "如僅為求與公路有最近之聯絡或便利之通行",
+        "尚不得依該規定主張通行他人之土地"
+      ],
       "omittedText": null,
-      "sourceLocation": "按…（最高法院見解）"
+      "sourceLocation": "內文段落"
     },
     {
       "id": "TPSV-109-台上-2488",
@@ -276,7 +281,7 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "本院之判斷"
+      "sourceLocation": "四、本院之判斷"
     },
     {
       "id": "TPSV-109-台上-718",
@@ -304,7 +309,7 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "再按…（最高法院見解）"
+      "sourceLocation": "四、按民；四、按民法物權編規定鄰地通行權之功能"
     },
     {
       "id": "TPSV-111-台上-77",
@@ -331,8 +336,8 @@
       "fidelity": "full",
       "attribution": "sc_own",
       "missingClauses": [],
-      "omittedText": "原文括號例示：如建築技術規則建築設計施工編第2條第1項、第118條規定等",
-      "sourceLocation": "本院之判斷"
+      "omittedText": "原文括號例示：（例如倘依該規定酌定通行之道路面積大於袋地面積，是否符合利益衡量原則）",
+      "sourceLocation": "四、本院之判斷"
     },
     {
       "id": "TPSV-110-台上-2771",
@@ -359,8 +364,8 @@
       "fidelity": "full",
       "attribution": "sc_own",
       "missingClauses": [],
-      "omittedText": null,
-      "sourceLocation": "本院之判斷"
+      "omittedText": "原文括號例示：（例如倘依該規定酌定通行之道路面積大於袋地面積，是否符合利益衡量原則）",
+      "sourceLocation": "四、本院之判斷"
     }
   ]
 }

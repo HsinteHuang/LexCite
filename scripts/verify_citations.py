@@ -115,14 +115,17 @@ def step2_fetch_cited_fulltext(
 
     if fjud_id and cases_dir.is_dir():
         slug_prefix = fjud_id.replace(",", "-")
-        candidate = cases_dir / f"{slug_prefix}.json"
-        if candidate.is_file():
-            try:
-                data = json.loads(candidate.read_text(encoding="utf-8"))
-                if data.get("jfull"):
-                    return data["jfull"]
-            except Exception:
-                pass
+        candidates = [cases_dir / f"{slug_prefix}.json"]
+        if not candidates[0].is_file():
+            candidates = sorted(cases_dir.glob(f"{slug_prefix}-*.json"))
+        for candidate in candidates:
+            if candidate.is_file():
+                try:
+                    data = json.loads(candidate.read_text(encoding="utf-8"))
+                    if data.get("jfull"):
+                        return data["jfull"]
+                except Exception:
+                    pass
 
     return None
 
@@ -195,30 +198,35 @@ def _find_clause_in_text(clause: str, norm_full: str) -> tuple[int, int, str | N
             if idx != -1:
                 return (idx, idx + len(cand), None)
 
-    # 2. Multi-fragment search (Rule 3-2): probe 3+ overlapping windows of 10-14 chars
+    # 2. Multi-fragment search (Rule 3-2): probe 3+ overlapping windows of 6-10 chars
     probe_src = norm_c_no_paren if len(norm_c_no_paren) >= 10 else norm_c
-    win = min(12, max(8, len(probe_src) // 3))
+    win = min(10, max(6, len(probe_src) // 3))
     if len(probe_src) <= win:
         return None
 
-    step = max(4, (len(probe_src) - win) // 3)
+    step = max(3, (len(probe_src) - win) // 4)
+    positions = list(range(0, len(probe_src) - win + 1, step))
+    if positions[-1] != len(probe_src) - win:
+        positions.append(len(probe_src) - win)
     anchors = []
-    for pos in range(0, len(probe_src) - win + 1, step):
+    for pos in positions:
         frag = probe_src[pos : pos + win]
         hit = norm_full.find(frag)
         if hit != -1:
             anchors.append((pos, hit))
 
-    # Require at least 2 distinct fragments matching in order within a reasonable span (<= 350 chars),
+    # Require at least 2 distinct non-overlapping-ish fragments matching in order within a reasonable span (<= 350 chars),
     # which also naturally detects Rule 3-4 parenthetical omissions in the cited original!
-    if len(anchors) >= 2:
+    if len(anchors) >= 2 and anchors[-1][1] > anchors[0][1]:
         first_hit = anchors[0][1]
         last_hit = anchors[-1][1] + win
         if 0 < last_hit - first_hit <= max(350, len(probe_src) * 3):
             omitted = None
-            span_text = norm_full[first_hit:last_hit]
+            sent_end = norm_full.find("。", last_hit)
+            scan_end = min(len(norm_full), sent_end if sent_end != -1 and sent_end - last_hit <= 120 else last_hit + 80)
+            span_text = norm_full[first_hit:scan_end]
             # Rule 3-4: detect parenthetical examples present in original but omitted by citing court
-            for m_paren in re.finditer(r"（([^）]{2,60})）", span_text):
+            for m_paren in re.finditer(r"（([^）]{2,80})）", span_text):
                 if m_paren.group(1) not in probe_src:
                     omitted = f"原文括號例示：{m_paren.group(0)}"
                     break
@@ -299,15 +307,8 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
     last_open = m_open[-1].start() if m_open else -1
     last_close = m_close[-1].start() if m_close else -1
     if last_open > last_close:
-        if re.search(r"為其心證之所由得|為其判斷之基礎|為其主要論據|經核於法", win_after):
+        if re.search(r"為其心證之所由得|為其判斷之基礎|為其主要論據", win_after):
             return "lower_affirmed"
-
-    # Rule 4-6: If '經核於法並無違誤/洵無違背' appears shortly AFTER the span (and not before it),
-    # the span belongs to the lower court's reasoning being affirmed.
-    if re.search(r"經核於法(?:並無違誤|洵無違背|並無不合)", near_after) and not re.search(
-        r"經核於法(?:並無違誤|洵無違背|並無不合)", win_before
-    ):
-        return "lower_affirmed"
 
     # Rule 4-2: Obiter after procedural dismissal ('末查'/'另' ... '附此敘明')
     dismiss_hits = list(re.finditer(r"上訴(?:自)?非合法|上訴為不合法|應認其上訴為不合法|裁定駁回", win_before))
@@ -320,11 +321,20 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
     if re.search(r"本院之判斷|本院廢棄原審判決之理由|本院廢棄發回之理由|得心證之理由", win_before):
         return "sc_own"
 
-    # Rule 4-4: After lower-court reasoning ends, sentence starting with '按'
+    # Rule 4-4: After lower-court reasoning ends, sentence or paragraph starting with '按'
+    # (allows optional section numbering like '四、按' or '（一）按').
+    _NUM_PREFIX = r"(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[）)]|[0-9]+[、.])?"
     last_period = norm_full.rfind("。", 0, start)
-    sent_head = norm_full[last_period + 1 : min(len(norm_full), last_period + 5)]
-    if re.match(r"^(?:按|又按|復按|再按)", sent_head):
+    sent_head = norm_full[last_period + 1 : min(len(norm_full), last_period + 12)]
+    if re.match(rf"^{_NUM_PREFIX}(?:按|又按|復按|再按|末按|惟按)", sent_head):
         return "sc_own"
+    # Multi-sentence '按...' paragraph after any 原審 block has closed
+    if last_open <= last_close:
+        after_lower = win_before[max(last_close, 0) :]
+        if re.search(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按)", after_lower) and not re.search(
+            r"上訴論旨|據上論結|原審(?:係)?以[：:]?", after_lower
+        ):
+            return "sc_own"
 
     # Rule 4-5
     return "unknown"
