@@ -52,6 +52,7 @@
 3. **改寫案件 JSON（`src/data/cases/*.json`）前，先交差異報告，經使用者確認再寫回**（使用者另有指示時從其指示）。
 4. **發現已被司法院移除的裁判，先回報，不要自行下架。**
 5. 回覆使用者時使用**臺灣慣用的繁體中文**。
+6. **agy / Gemini 提交 commit 時**：於 commit 訊息末尾附上 `Co-Authored-By: Gemini <noreply@google.com>`（commit 作者仍維持 `HsinteHuang`，不改動 git config）。
 
 ---
 
