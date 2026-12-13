@@ -392,7 +392,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ### 🔴 P1：法遵
 
-#### [ ] 16. 移除與不公開裁判的刪除流程
+#### [x] 16. 移除與不公開裁判的刪除流程
 
 * **依據**：`Daily_Sync_Design.md` 第五節；官方規格「肆、裁判書異動注意事項」第二點
 * **修正方式**：
@@ -401,11 +401,16 @@ with tempfile.TemporaryDirectory() as tmp:
   * 寫入 `deletion_log`（不含裁判內容）。
   * **上線前**：對現有 7 件案件本身及其全部引用跑一次 `JDoc` 檢查是否仍公開（須於 00:00～06:00 執行），結果列入回覆。
 * **驗收標準**：有模擬「查無資料」與 `Delete-Infor` 的測試；現有案件的公開狀態檢查結果已回報；若有已移除者，**先回報使用者，不要自行下架**。
-* **處理回覆**：已完成刪除與不公開法遵處理程式、D1～D5 修正與模擬測試（勾選框暫維持 `[ ]`，待您於 Cloud Shell 執行一次性設定並於臺灣時間 00:00～06:00 觸發 `lexcite-jdoc-check` 回報 7 件案件公開狀態後再結案）。
+* **處理回覆**：已完成刪除與不公開法遵處理程式、D1～D5 修正、模擬測試與實際 `00:00～06:00 CST` 公開狀態檢查（`e589d33`、`a833ae9`）。
   * **D1（URL 解析比對）**：`scripts/process_deletions.py` 的 `redact_citation_references()` 與 `remove_case_page_and_screenshots()` 改以 `extract_jid_from_fjud_url()`（先 `unquote` 再正規化）解析 `fjudUrl` 後進行 JID 比對，取代原先的字串包含比對。已於 `scripts/tests/test_process_deletions.py` 新增小寫編碼、大寫編碼、逗號未編碼與案件頁缺 `fjudId` 四種測試，並以全站 34 個被引 `jid` 執行 `redact_citation_references(apply=False)` dry-run，**34／34 全數比對命中**。
-  * **D2／D4（改由 GCP `asia-east1` 執行與日誌隱私）**：更新 `Dockerfile` 納入 `scripts/process_deletions.py` 與 `src/data/cases/`；改寫 `.github/workflows/check-jdoc-public.yml` 於每日臺灣時間 `00:30`（`16:30 UTC`）透過 Workload Identity Federation（`GCP_WIF_PROVIDER`／`GCP_WIF_SERVICE_ACCOUNT`）觸發 `gcloud run jobs execute lexcite-jdoc-check --region asia-east1 --wait`，GitHub Actions 公開日誌僅顯示成功／失敗，不印出 `removed` 或 `errors` 清單；已於 `GCP_AUTO.md` 第六節提供 Cloud Shell 一次性設定指令（未自行建立雲端資源），並同步更新 `README.md` 變數與檔案清冊。
+  * **D2／D4（改由 GCP `asia-east1` 執行與日誌隱私）**：更新 `Dockerfile` 納入 `scripts/process_deletions.py` 與 `src/data/cases/`；改寫 `.github/workflows/check-jdoc-public.yml` 於每日臺灣時間 `00:30`（`16:30 UTC`）透過 Workload Identity Federation（`GCP_WIF_PROVIDER`／`GCP_WIF_SERVICE_ACCOUNT`，同時相容 Secrets 與 Variables）觸發 `gcloud run jobs execute lexcite-jdoc-check --region asia-east1 --wait`，GitHub Actions 公開日誌僅顯示成功／失敗，不印出 `removed` 或 `errors` 清單；已於 `GCP_AUTO.md` 第六節提供 Cloud Shell 一次性設定指令，並同步更新 `README.md` 變數與檔案清冊。
   * **D3（服務時段與節流）**：`check_cases_via_jdoc()` 於臺灣時間 06:00～24:00 預設拒絕執行（可加 `--force` 供測試），且每筆 `JDoc` 呼叫間隔至少 `0.5` 秒。
   * **測試**：`python3 -B -m unittest -v scripts/tests/test_process_deletions.py` **6／6 全數通過**。
+  * **線上 `JDoc` 公開狀態檢查實跑結果**（2026-12-14 `00:50:37 CST`，Actions Run `49136358376` → GCP Job `lexcite-jdoc-check-64v8l`）：
+    * `total`: **41**（站內 7 件主案 ＋ 34 筆不重複引用）、`public_count`: **36**（**7 件主案 7／7 全數公開** ＋ 29 筆引用公開）。
+    * `removed_count`: **3**（皆為 1996 年前最高法院舊判例，因 `JDoc` 資料庫收錄年限未涵蓋而回「查無資料」，非近期被下架，於 FJUD 判例系統仍公開可查：`TPSV,83,台上,1606,19940624,1`、`TPSM,40,台上,86,19510326,1`、`TPSM,76,台上,4986,19870730,1`）。
+    * `error_count`: **2**（家事案件代碼 `TPHU,111,家上更一,16,20230118,1`、`TPDU,107,家繼訴,81,20200122,1`，`JDoc` API 回「裁判案號錯誤！」，FJUD 網站仍可公開查詢）。
+    * 以上結果已回報使用者，**未執行 `--apply`**，未下架任何案件或引用資料。
 
 ---
 
