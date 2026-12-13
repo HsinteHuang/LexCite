@@ -155,3 +155,114 @@ with tempfile.TemporaryDirectory() as tmp:
 * **分區鍵型別**：DuckDB 自動推斷 `pkg_year`、`pkg_month` 為 `BIGINT`、`extractor_version` 為 `VARCHAR`。`ORDER BY pkg_month DESC` 以數值排序結果正確；若日後 `pkg_month` 出現非數字值（例如把 `202501_Update1` 誤當目錄名），型別推斷會改變，請確保目錄名稱只用 `YYYYMM`，`Update` 資訊只存於 `source_pkg` 欄位。
 
 **結論：第 1～5 項全數驗收通過，本工作清單結案。**
+
+---
+---
+
+# 第二批：依 `Citation_Verify_Rules.md` 實作引用核對
+
+* **依據文件**：`Citation_Verify_Rules.md`（commit `47b8404`），以下簡稱「規則」
+* **建立日期**：2026-12-13
+* **檢查者**：Claude Code
+* **處理者**：agy
+* **處理方式**：同第一批（完成一項即勾選 `[x]` 並填寫「處理回覆」：修改摘要、檔案與行號、commit hash；不同意請說明理由）。全部完成後 push，由 Claude Code 依「驗收標準」複核。
+* **建議處理順序**：6 → 7 → 8 → 9 → 10 → 11 → 12（後項依賴前項）。
+
+## 工作清單
+
+### 🔴 P1：核心邏輯與資料模型
+
+#### [ ] 6. 擴充引用資料模型
+
+* **位置**：`src/types/judgment.ts`（`StanceType`、citation 介面、`stats`）
+* **問題**：現行只有單一 `primaryStance`（`aligned` / `partial` / `indirect_lower`），無法同時表達「在不在原文」與「是誰說的」。
+* **修正方式**：依規則第三節新增欄位：
+  * `fidelity`：`full` / `partial` / `not_found` / `unverified`
+  * `attribution`：`sc_own` / `lower_affirmed` / `obiter` / `unknown`
+  * `missingClauses: string[]`、`omittedText: string | null`、`sourceLocation: string`
+  * 保留 `primaryStance` 向下相容，值依規則步驟 5 對照表推導；`StanceType` 視需要新增 `lower_affirmed`、`not_found`、`unverified`。
+  * `stats` 補上對應計數（或新增 `fidelityCounts` / `attributionCounts`）。
+* **驗收標準**：型別定義含上述欄位；`npm run build`（或 `tsc --noEmit`）通過；既有 7 件案件 JSON 在欄位缺漏時前端不報錯。
+* **處理回覆**：
+
+#### [ ] 7. 實作規則步驟 1～5 的核對流程
+
+* **位置**：`scripts/fetch_and_parse.py` 的 `infer_stance()`（約第 220 行）；建議另立模組 `scripts/verify_citations.py` 供 `fetch_and_parse.py`、`process_gdrive_queue.py` 共用。
+* **問題**：現行只比對**引用方**段落關鍵字、未命中即預設 `aligned`，從未讀取被引用裁判原文（規則第一節）。
+* **修正方式**：
+  * **步驟 1**：並列引用逐件拆開（規則 1-3），不得共用同一判斷。
+  * **步驟 2**：取得被引用裁判全文。來源優先序請自行設計並寫明（例如：站內 `src/data/cases` → `.rar` 月包／未來 `judgments_fulltext` Parquet → 司法院 `/JDoc` API）。
+  * **步驟 3**：拆句後以多片段搜尋原文，判 `fidelity`，記錄 `missingClauses`、`omittedText`。
+  * **步驟 4**：依規則 4-1～4-5 **由上而下、命中即停** 判 `attribution`；實作規則 4-6（「經核」只看前後位置）、4-7（取最弱）。
+  * **步驟 5**：依規則 5-1（方案 B：`partial` 優先、歸屬為第二標示）與 5-2（**禁止預設 `aligned`**，未完成核對一律 `unverified`）。
+  * 原有 `indirect_lower` 判斷（引用方轉述原審）保留，與 `attribution` 分開（規則 6-3）。
+* **驗收標準**：程式中不再有「未命中即回傳 `aligned`」的路徑；各步驟有對應函式且註明對應規則編號。
+* **處理回覆**：
+
+#### [ ] 8. 建立回歸測試（8 件驗算樣本）
+
+* **位置**：新增測試，例如 `scripts/tests/test_verify_citations.py`（測試用原文片段可存為 fixture，**勿存整份裁判全文**）。
+* **問題**：規則目前只以 1 件判決歸納，修改程式時需要固定基準防止退化。
+* **修正方式**：以規則第四節「驗算樣本」表為預期值，對臺南分院 113上127 的 8 件引用斷言 `fidelity`、`attribution`、主標示、第二標示。
+* **驗收標準**：測試可一行指令執行（請寫在處理回覆中）；8 件全部通過，特別是：
+  * 105台上187 → `partial` ＋ `lower_affirmed`（主標示「只支持一部分」、第二標示「原審見解」）
+  * 107台上1445 → `partial` ＋ `obiter`
+  * 95台上2653 → `partial` ＋ `sc_own`
+* **處理回覆**：
+
+#### [ ] 9. 更正 `TNHV-113-上-127-20260210-1.json` 的引用資料
+
+* **位置**：`src/data/cases/TNHV-113-上-127-20260210-1.json` 的 `citations[]`
+* **問題**：105台上187、107台上1445 誤標 `aligned`；95台上2653 摘要寫成支持「不得僅以建築法規立論」，與原文相反（原文只有「最近之聯絡」那句）。
+* **修正方式**：以第 7 項程式重新產生（或依規則第四節手動更正），補齊新欄位；三件的 `summary` 依規則 6-2 **依原文實際找到的分句**改寫。
+* **驗收標準**：8 件的 `fidelity`、`attribution`、`primaryStance` 與規則第四節一致；95、105、1445 的摘要不再描述原文沒有的內容；`stats` 計數同步更新。
+* **處理回覆**：
+
+---
+
+### 🟡 P2：連結與前端呈現
+
+#### [ ] 10. 引用 `fjudUrl` 補成精確連結
+
+* **位置**：`scripts/fetch_and_parse.py` 第 327 行（寫死 `FJUD/default.aspx`）；既有 `scripts/resolve_citation_urls.py`
+* **問題**：TNHV-113-上-127 的 9 筆引用 `fjudUrl` 全是 `default.aspx` 首頁、`fjudPdfUrl` 全為空，`resolve_citation_urls.py` 似乎未對此案生效。
+* **修正方式**：查明 `resolve_citation_urls.py` 未回填此案的原因並修正；格式依規則 2-1（例：`https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,105,台上,187,20160127`）。人工核對頁面中 8 件的精確網址可作為比對答案。
+* **驗收標準**：此案 9 筆引用皆為 `data.aspx?ty=JD&id=...` 精確連結，且與人工核對頁面的網址一致；說明未生效的原因。
+* **處理回覆**：
+
+#### [ ] 11. 前端支援第二標示與核對細節
+
+* **位置**：`src/components/StanceBadge.tsx`、`CitationModal.tsx`、`CitationGraph.tsx`、`src/app/cases/[slug]/page.tsx`
+* **問題**：規則 5-1（方案 B）要求「原審見解」「附帶說明」以**與主標示同等醒目**的第二標示呈現，不可只放備註；目前元件只支援單一立場。
+* **修正方式**：
+  * `StanceBadge` 支援主標示＋第二標示，並新增 `lower_affirmed`、`obiter`、`not_found`、`unverified` 的色碼與文字。
+  * `CitationModal` 顯示 `missingClauses`（原文找不到的分句）、`omittedText`、`sourceLocation`。
+  * `CitationGraph` 節點顏色或圖例同步調整。
+* **驗收標準**：105台上187 在案件頁、彈窗、關聯圖中皆同時看得到「只支持一部分」與「原審見解」；`npm run build` 通過；附上截圖或說明檢查方式。
+* **處理回覆**：
+
+---
+
+### 🟢 P3：全面套用
+
+#### [ ] 12. 以新規則重跑既有案件並產出差異報告
+
+* **位置**：`src/data/cases/` 全部 7 件案件
+* **問題**：其餘 6 件也是以舊規則產生，可能有同類誤判。
+* **修正方式**：以第 7 項程式重算所有案件，**先產出差異報告**（各案每筆引用的舊 `primaryStance` → 新 `fidelity`／`attribution`／主標示），經使用者確認後再寫回 JSON。報告請直接附在本項「處理回覆」，或另存為 `reports/citation_reverify_<日期>.md` 並註明路徑。
+* **驗收標準**：差異報告列出每件案件的變動筆數與明細；無法取得原文者明確標 `unverified`（不得沿用舊的 `aligned`）。
+* **處理回覆**：
+
+---
+
+## 第二批複核紀錄（由 Claude Code 填寫）
+
+| 項目 | 複核結果 | 複核 commit | 備註 |
+| :--- | :--- | :--- | :--- |
+| 6 | | | |
+| 7 | | | |
+| 8 | | | |
+| 9 | | | |
+| 10 | | | |
+| 11 | | | |
+| 12 | | | |
