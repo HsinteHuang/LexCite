@@ -1,0 +1,29 @@
+name: Check JDoc Public Status (00:00-06:00 CST)
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 01:00 CST (17:00 UTC) daily
+    - cron: "0 17 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  check-jdoc-public:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check site cases and citations via JDoc (read-only)
+        env:
+          JUDICIAL_API_USER: ${{ secrets.JUDICIAL_API_USER }}
+          JUDICIAL_API_PASSWORD: ${{ secrets.JUDICIAL_API_PASSWORD }}
+        run: |
+          python3 -B scripts/process_deletions.py --check-cases

@@ -401,7 +401,10 @@ with tempfile.TemporaryDirectory() as tmp:
   * 寫入 `deletion_log`（不含裁判內容）。
   * **上線前**：對現有 7 件案件本身及其全部引用跑一次 `JDoc` 檢查是否仍公開（須於 00:00～06:00 執行），結果列入回覆。
 * **驗收標準**：有模擬「查無資料」與 `Delete-Infor` 的測試；現有案件的公開狀態檢查結果已回報；若有已移除者，**先回報使用者，不要自行下架**。
-* **處理回覆**：
+* **處理回覆**：已完成刪除與不公開法遵處理程式與模擬測試（尚未 commit／push，且尚待於 00:00～06:00 CST 執行線上 `JDoc` 公開狀態檢查）。
+  * 新增 `scripts/process_deletions.py`：支援 `JDoc`「查無資料」偵測（`detect_jdoc_removal`）與月包 `Delete-Infor` 解析（`parse_delete_infor_text`／`parse_delete_infor_file`，涵蓋純文字、CSV、JSON、`.zip`/`.rar`/`.7z`）；針對移除 `jid` 執行全文／衍生資料清除與墓碑紀錄（`remove_from_data_store`）、`jid_index` 移除（`remove_from_jid_index`）、網站案件頁與截圖下架（`remove_case_page_and_screenshots`，須顯式傳入 `--apply` 才執行）、他案 `citations[]` 保留字號並移除 `fjudUrl`/`fjudPdfUrl`/`localSlug`/`omittedText`/`sourceLocation`/摘錄（`redact_citation_references`），以及不含裁判內容的 `deletion_log.jsonl`（`append_deletion_log`）。
+  * 新增 `--check-cases` 唯讀檢查模式（`check_cases_via_jdoc`，絕不自動下架）與 `.github/workflows/check-jdoc-public.yml`（排程台灣時間每日 01:00 執行或手動觸發），供於 00:00～06:00 CST 檢查站內 7 件案件及其引用之公開狀態。
+  * 新增測試 `scripts/tests/test_process_deletions.py`（4 項，涵蓋模擬 `JDoc`「查無資料」與不自動下架、`Delete-Infor` 多格式解析、dry-run 與 `--apply` 端對端刪除／遮蔽／`deletion_log` 驗證）；`python3 -B -m unittest discover -v scripts/tests` 全數通過。
 
 ---
 
