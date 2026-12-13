@@ -252,13 +252,13 @@ print(dup_check)
 ### 1. 若未來要退場 `.rar` 前的 3 個必備前提
 1. **必須完整保留 `JFULL` 全文（無損轉存）**：只有把原始 8 欄（含完整 `JFULL` 與 `JPDF`）無損寫入 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`，並核對總筆數與 `.rar` 100% 相等，才可取代 `.rar`；若只轉出不含全文的計量表，**嚴禁刪除 `.rar`**。
 2. **既有自動化腳本先完成切換**：`scripts/process_gdrive_queue.py` 需先從「下載 `.rar` + `unar` 解壓」改為「由 DuckDB 讀取單月 Parquet 擷取單筆 JSON」；`scripts/opendata_sync.py` 需改用 `synced_rar_manifest.json` 追蹤已同步月份，達成「抓新 `.rar` → 轉寫單月 Parquet → 刪除暫存 `.rar`」。
-3. **保留司法院重打包（`Update`）追蹤**：在 `synced_rar_manifest.json` 記錄各月份最新已入庫的 `(filename, size_bytes)`；GCP 每月全庫 `HEAD` 掃描偵測到新 `Update` 檔或大小變更時，僅需重轉該單月 `YYYYMM.parquet` 覆蓋即可。
+3. **保留司法院重打包（`Update`）追蹤**：在 `synced_rar_manifest.json` 記錄各月份最新已入庫的 `(filename, size_bytes)`；GCP 每月全庫 `HEAD` 掃描偵測到新 `Update` 檔或大小變更時，僅需重轉該單月 `pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet` 覆蓋即可。
 
 ### 2. 建議三階段上線順序
 
 | 階段 | 執行內容 | 驗收指標 |
 | :--- | :--- | :--- |
-| **階段一：本機全庫轉檔與驗證** | 1. 保留 Google Drive 既有 369 檔 `.rar`（`52.43 GB`）不動作為冷備份。<br>2. 於**本機電腦**執行斷點續傳轉檔腳本，先產出 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（Step 1），再衍生 3 張計量分析表（Step 2），完成後上傳至 Google Drive。 | 核對各月份與全庫總筆數 100% 一致，並抽樣驗證 `JFULL` 全文、單筆讀取延遲與引用抽取結果無誤。 |
+| **階段一：本機全庫轉檔與驗證** | 1. 保留 Google Drive 既有 369 檔 `.rar`（`52.43 GB`）不動作為冷備份。<br>2. 於**本機電腦**執行斷點續傳轉檔腳本，先產出 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（Step 1），再衍生 3 張帶 `extractor_version` 的計量分析表（Step 2）。<br>3. 轉檔驗證完成後，**移至具備 1 Gbps 等級大頻寬上傳環境的地點**批量上傳整套 Parquet（約 `60～75 GB`）至 Google Drive，避免家用小頻寬長期佔線。 | 核對各月份與全庫總筆數 100% 一致，並抽樣驗證 `JFULL` 全文、跨月去重（`dup_jids`）、單筆讀取延遲與引用抽取結果無誤。 |
 | **階段二：管線切換期** | 1. 改寫 `scripts/process_gdrive_queue.py` 改由 DuckDB 讀單月 Parquet 取單筆判決。<br>2. 更新 GCP `lexcite-opendata-sync` 流程為「每月全庫 `HEAD` 比對 `manifest.json` → 僅下載缺漏或 `Update` 月包 → 轉寫單月 Parquet 與更新 `jid_index` → 刪暫存 `.rar`」。 | 以 GitHub Actions 與 Cloud Run 實際跑通新案件建圖與月包增量／`Update` 覆蓋流程，確認無錯誤。 |
 | **階段三：雙軌維運／選擇性清理** | 確認階段一與階段二連續穩定運作後，可視需求決定是否保留 Google Drive 既有 369 檔 `.rar` 作為歷史冷備份（5 TB 空間下可安心保留，不強制刪除）。 | Google Drive 具備無損 Parquet（約 60～75 GB）與輕量 `jid_index/`（~0.15 GB），兼具網站極速取檔與跨 30 年計量分析能力。 |
 
