@@ -142,6 +142,7 @@
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `source_jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
+| `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `source_jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
 | `target_case_key` | `VARCHAR` | 被引用案號標準鍵（如 `TPS-112-台上-1663`） |
 | `target_jid` | `VARCHAR` | 經 `jid_index` 反查定位之完整 6 段 `JID`（可為 NULL） |
 | `stance` | `VARCHAR` | 引用立場（`aligned` / `partial` / `indirect_lower` 等，供進階計量） |
@@ -152,6 +153,7 @@
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
+| `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
 | `law_name` | `VARCHAR` | 法規名稱（如 `民法`、`刑法`、`民事訴訟法`） |
 | `article_no` | `VARCHAR` | 條文編號（如 `第184條`、`第276條`） |
 
@@ -165,7 +167,7 @@
 ## 七、DuckDB 本機分析範例（Python）
 
 > [!IMPORTANT]
-> **跨月去重原則**：同一筆 `JID` 可能出現在不同月份的月包，或在 `Update` 版中被更正。進行全域計量統計時，**一律透過 `judgments_latest` View 查詢**（依 `pkg_month DESC, ingested_at DESC` 取最新版），避免重複計算。
+> **跨月去重原則**：同一筆 `JID` 可能出現在不同月份的月包（跨月重送／補正），或在 `Update` 流程未覆蓋舊檔時並存。進行全域計量統計時，**一律透過 `judgments_latest` View 查詢**（依 `pkg_month DESC, ingested_at DESC` 取最新版），`citation_edges` 與 `statute_mentions` 亦須以 `jid + source_pkg` 對應 `judgments_latest`，避免重複計算。
 
 ```python
 import os
@@ -199,7 +201,7 @@ df = con.execute("""
 """).df()
 df.to_csv("damage_stats.csv", index=False, encoding="utf-8-sig")
 
-# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」（同時對應最新判決主表與去重後引用邊）
+# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」（以 jid + source_pkg 對應最新版本）
 top_cited = con.execute(f"""
     SELECT
         e.target_case_key,
@@ -209,13 +211,31 @@ top_cited = con.execute(f"""
     FROM read_parquet('{PARQUET_DIR}/citation_edges/**/*.parquet', hive_partitioning=true) e
     JOIN judgments_latest j
       ON e.source_jid = j.jid
-     AND e.pkg_month = j.pkg_month
+     AND e.source_pkg = j.source_pkg
     GROUP BY e.target_case_key
     ORDER BY cited_by_cases DESC
     LIMIT 20
 """).df()
 print(top_cited)
+
+# 範例 3：轉檔完成後驗證跨月重複規模（必跑檢查）
+dup_check = con.execute(f"""
+    SELECT
+        COUNT(*) AS dup_jids,
+        COALESCE(SUM(n) - COUNT(*), 0) AS extra_rows
+    FROM (
+        SELECT jid, COUNT(*) AS n
+        FROM read_parquet('{PARQUET_DIR}/judgments/**/*.parquet', hive_partitioning=true)
+        GROUP BY jid
+        HAVING n > 1
+    )
+""").df()
+print(dup_check)
 ```
+
+* **判讀方式**：
+  * `dup_jids = 0`：目前全庫無跨月重複；`judgments_latest` 仍建議保留以防日後 `Update` 出錯。
+  * `dup_jids > 0`：可抽查重複 `jid` 比對各版 `JFULL` 差異（確認屬內容補正或單純重送），並於實證研究方法論中交代此去重規則。
 
 ---
 
