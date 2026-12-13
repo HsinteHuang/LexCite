@@ -38,7 +38,7 @@
 ## 三、每日流程
 
 ```text
-Cloud Run Job（Cloud Scheduler 每日 00:05 Asia/Taipei 觸發）
+Cloud Run Job（asia-east1；由 GitHub Actions 排程每日 00:30 Asia/Taipei 以 WIF 登入 GCP 後 `gcloud run jobs execute` 觸發）
   1. Auth → Token（失敗重試 3 次，間隔 1 分鐘）
   2. JList → 取得 D-7 異動清單 {date, list}
   3. 逐筆 JDoc（單執行緒＋每筆間隔，例如 0.5～1 秒；05:50 前未完成者記錄續傳點）
@@ -49,6 +49,7 @@ Cloud Run Job（Cloud Scheduler 每日 00:05 Asia/Taipei 觸發）
   6. 未完成或失敗 → 發通知（見第六節）；隔晚優先續傳
 ```
 
+* **觸發方式（使用者決定，2026-12-13）**：排程放在 GitHub Actions，以 Workload Identity Federation 登入 GCP 後執行 Cloud Run Job，執行狀態集中在 GitHub 檢視；判決相關的完整 log 只留在 GCP（不公開）。GitHub 排程可能延遲，Job 本身須檢查服務時段並於 05:50 前停止。
 * **在雲端執行**：家用網路上傳僅 2～3 Mbps，不適合；Cloud Run 位於臺灣區域（`asia-east1`）以避免境外 IP 連線問題（第三方實測曾有境外 IP 逾時情形，未經官方證實）。
 * **續傳**：同一晚未抓完的 JID 寫入待辦清單，隔晚在新清單之前優先處理；待辦清單需持久化（Drive 或 GCS）。
 

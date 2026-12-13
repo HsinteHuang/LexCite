@@ -414,7 +414,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 * **依據**：`Daily_Sync_Design.md` 第三、四節
 * **修正方式**：
-  * 新增 Cloud Run Job（臺灣區域）＋ Cloud Scheduler 每日 00:05 觸發：Auth → JList（D-7）→ 逐筆 JDoc（節流、05:50 前停止並記錄續傳點）→ 寫入每日增量 → 更新 `jid_index`。
+  * 新增 Cloud Run Job（臺灣區域），由 GitHub Actions 排程每日 00:30 以 WIF 登入 GCP 後觸發（使用者決定，同第 16 項 D2）：Auth → JList（D-7）→ 逐筆 JDoc（節流、05:50 前停止並記錄續傳點）→ 寫入每日增量 → 更新 `jid_index`。
   * 每日增量欄位 `source_pkg = jlist-YYYYMMDD`、新增 `change_date`；`judgments_latest` 改為 `change_date DESC, ingested_at DESC`（同步修改 `DuckDB_table.md`）。
   * 帳密沿用 Secret Manager，**不得寫入 repo 或 log**。
 * **驗收標準**：先**試跑 3 晚**並回報：每日清單筆數、JDoc 平均回應時間、是否於 06:00 前完成、`JList` 是否回傳多日；試跑結果經使用者確認規模（全部或部分法院／案類）後再正式啟用。
@@ -553,4 +553,24 @@ with tempfile.TemporaryDirectory() as tmp:
 | 網站部署 | ✅ | GitHub Pages 回應 200，`Last-Modified` 為 2026-12-13 21:51（臺灣時間），首頁可見 4 處「姓名未核對」註記。 |
 
 * **第三批狀態**：第 13～15 項結案，核對結果已上線。剩第 16 項（移除法遵，須先上線）、第 17 項（每日同步）、第 18 項（監控）。
+
+### 第三批第 16 項第一次複核（2026-12-13，`367aec4`）
+
+* **實測方式**：`python -m unittest discover scripts/tests` 39 項 `OK`；以**專案外暫存副本**的 `src/data/cases` 對每個被引裁判的 `jid` 執行 `redact_citation_references(apply=False)`（只產報告，未改任何檔案）。
+
+| 項目 | 複核結果 | 備註 |
+| :--- | :--- | :--- |
+| 16 | ⚠️ 退回 | 架構正確 ✅：預設 dry-run、`--apply` 才刪除；`--check-cases` 唯讀、不自動下架；`deletion_log` 與墓碑不含裁判內容；`Delete-Infor` 多格式解析。但 D1 為阻擋性缺陷；且驗收標準要求的「現有案件公開狀態檢查結果」尚未回報。 |
+
+#### 修正要求
+
+| 代號 | 問題 | 修正要求 |
+| :--- | :--- | :--- |
+| **D1**（阻擋） | `redact_citation_references()` 以 `fjudId` 或「`norm in url`／`quote(norm)` in url」比對。站內多數引用**沒有 `fjudId`**，且 `fjudUrl` 為**小寫**百分比編碼（如 `TYDM%2c114%2c%e5%af%a9…`），而 `urllib.parse.quote()` 產生大寫（`%2C`、`%E5`）。實測：被引 34 個 `jid` 中 **27 個比對不到**（如 `TYDM-114-審金訴-1411`、`TPHV-111-上-316`、`TPSV-109-台上-201`），被移除時直連網址與摘錄會原封不動留在網站。 | 比對前先把 `fjudUrl` 以 `extract_jid_from_fjud_url()`（已存在，先 `unquote`）解析為 `jid` 再比較，不要以字串包含比對。補測試：小寫編碼網址、無 `fjudId`、逗號未編碼三種寫法各一例；並以全站 34 個被引 `jid` 跑 dry-run，回報 34／34 皆可比對到。`remove_case_page_and_screenshots()` 也請確認案件本身是否都有 `fjudId`（目前 7 件皆有，但請改為同時支援由 `fjudUrl` 解析）。 |
+| **D2** | `check-jdoc-public.yml` 在 GitHub 代管的 runner（美國 IP）直接呼叫 `JDoc`。`README.md` 已記載 `opendata.judicial.gov.tw` 阻擋海外雲端 IP，`Daily_Sync_Design.md` 亦指定臺灣區域。 | **使用者決定（2026-12-13）：每日檢查由 GitHub Actions 排程觸發 GCP 執行。** 改為：① 新增 Cloud Run Job `lexcite-jdoc-check`（`asia-east1`，沿用現有 `Dockerfile` 映像，指令 `python -B scripts/process_deletions.py --check-cases`，帳密由 Secret Manager 的 `OPENDATA_USER`／`OPENDATA_PWD` 注入）；② workflow 以 Workload Identity Federation 登入 GCP（依 `GCP_AUTO.md` 建議，GitHub 不存長期金鑰），執行 `gcloud run jobs execute lexcite-jdoc-check --region asia-east1 --wait`，workflow 只顯示成功／失敗；③ 排程設在臺灣時間 00:30（GitHub 排程可能延遲數十分鐘，仍落在 06:00 前），並保留 `workflow_dispatch`；④ 提供 Cloud Shell 一次性設定指令（WIF pool／provider、部署用服務帳戶最小權限、建立 Job），**由使用者在 GCP 執行**，實作者不得自行建立雲端資源；⑤ 同步更新 `README.md`（Secrets／Variables 與檔案清單）及 `GCP_AUTO.md`。完成後以手動觸發實跑一次，回報 Job 執行結果。 |
+| **D3** | 沒有服務時段檢查與節流。時段外呼叫會讓全部結果落入 `errors`；之後每日同步逐筆呼叫也需要節流。 | `--check-cases` 於臺灣時間 06:00～24:00 直接拒絕執行（可加 `--force` 供測試）；每筆 `JDoc` 間隔至少 0.5 秒。 |
+| **D4** | 若 repo 為公開，Actions log 公開可見；目前把完整報告（含被移除判決的字號）印在 log。 | 改由 GCP 執行後，完整報告只寫入 Cloud Run Job 的 log（不公開）；GitHub workflow log 只顯示 Job 成功／失敗與統計筆數，不得印出 `removed`、`errors` 清單。 |
+| **D5** | 處理回覆寫「尚未 commit／push」，但已於 `367aec4` 推送；勾選框仍為 `[ ]`。 | 更新回覆內容。完成 D1～D4 且公開狀態檢查實跑後再勾選。 |
+
+* **公開狀態檢查**：D1～D4 修正後，於臺灣時間 00:00～06:00 實跑 `--check-cases`，回報 `total`／`public`／`removed`／`errors` 筆數；**有 `removed` 時先回報使用者，不得執行 `--apply`**。
 
