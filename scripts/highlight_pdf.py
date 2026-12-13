@@ -21,6 +21,96 @@ STANCE_COLORS = {
     "reasoning": (0.388, 0.400, 0.945),      # Indigo  #6366f1
 }
 
+_AUTO_REDACT_CACHE: dict[tuple[int, int, str], list[str]] = {}
+
+_NON_REDACT_WORDS = {
+    "判決", "裁定", "法院", "法庭", "檢察", "律師", "公司", "銀行", "政府", "機關",
+    "機構", "協會", "基金會", "合夥", "商行", "企業", "工程", "科技", "開發", "國際",
+    "上訴", "被上", "原審", "本院", "證人", "訴外", "第三", "法定", "訴訟", "代理",
+    "所有", "應有", "共有", "承受", "原名", "共同", "送達", "代收", "信託", "債權",
+    "債務", "台灣", "臺灣", "中華", "民國", "姓名", "如下", "主文", "事實", "理由",
+    "聯合", "地政", "法律", "財團", "社團", "商業", "房屋", "不動", "系爭", "第一",
+    "第二", "第三", "敗訴", "勝訴", "廢棄", "先位", "備位", "自承", "在卷", "被告",
+    "原告", "負擔", "繳納", "有利", "無論", "信任", "上開", "部分", "主文", "請求",
+}
+
+
+def extract_redact_names_from_doc(doc: pymupdf.Document) -> list[str]:
+    """Extract natural person names and legal entity names from the PDF for default de-identification."""
+    cache_key = (id(doc), len(doc), getattr(doc, "name", "") or "")
+    if cache_key in _AUTO_REDACT_CACHE:
+        return _AUTO_REDACT_CACHE[cache_key]
+
+    full_text = "\n".join(page.get_text("text") for page in doc)
+    names: set[str] = set()
+
+    header_end = re.search(r"(?:上列當事人間|主\s*文)", full_text)
+    header = full_text[: header_end.start()] if header_end else full_text[:1500]
+
+    role_line_re = re.compile(
+        r"^(?:兼\s*)?(?:上\s*訴\s*人|被\s*上\s*訴\s*人|原\s*告|被\s*告|聲\s*請\s*人|相\s*對\s*人|"
+        r"再\s*審\s*原\s*告|再\s*審\s*被\s*告|法\s*定\s*代\s*理\s*人|訴\s*訟\s*代\s*理\s*人|"
+        r"複\s*代\s*理\s*人|辯\s*護\s*人|告\s*訴\s*人|自\s*訴\s*人|參\s*加\s*人|選\s*定\s*當\s*事\s*人|"
+        r"視\s*同\s*上\s*訴\s*人|追\s*加\s*原\s*告|追\s*加\s*被\s*告)"
+        r"[\s\u3000:：]*(?:即[\s\u3000]*)?([\u4e00-\u9fff](?:[\s\u3000]?[\u4e00-\u9fff]){1,3})"
+    )
+    in_party_block = False
+    for raw_ln in header.splitlines():
+        ln = raw_ln.strip()
+        if not ln:
+            continue
+        ln_no_lawyer = re.sub(r"\s*律師.*$", "", ln)
+        m = role_line_re.match(ln_no_lawyer)
+        if m:
+            in_party_block = True
+            cand = re.sub(r"[\s\u3000]+", "", m.group(1))
+            cand = re.sub(r"(?:律師|即|等)$", "", cand)
+            if 2 <= len(cand) <= 4 and not any(w in cand for w in _NON_REDACT_WORDS):
+                names.add(cand)
+        elif in_party_block and raw_ln[:1].isspace():
+            m_cont = re.match(
+                r"^(?:即[\s\u3000]*)?([\u4e00-\u9fff](?:[\s\u3000]?[\u4e00-\u9fff]){1,3})(?:\s|$|律師|（|\()",
+                ln_no_lawyer,
+            )
+            if m_cont:
+                cand = re.sub(r"[\s\u3000]+", "", m_cont.group(1))
+                cand = re.sub(r"(?:律師|即|等)$", "", cand)
+                if 2 <= len(cand) <= 4 and not any(w in cand for w in _NON_REDACT_WORDS):
+                    names.add(cand)
+
+        for m_alias in re.finditer(r"(?:原名|即)\s*([\u4e00-\u9fff]{2,4})(?=[）)之\s]|$)", ln):
+            cand = m_alias.group(1)
+            if 2 <= len(cand) <= 4 and not any(w in cand for w in _NON_REDACT_WORDS):
+                names.add(cand)
+
+    # Body role mentions (natural persons)
+    compact_text = re.sub(r"[\s\u3000]+", "", full_text)
+    for m in re.finditer(
+        r"(?<!以)(?:上訴人|被上訴人|原告|被告|聲請人|相對人|訴外人|證人|共有人|第三人|被繼承人)(?![為在自部一上負繳有無論信])([\u4e00-\u9fff]{2,4})(?=[、，。於與係及為稱向對在之曾將（(]|$)",
+        compact_text,
+    ):
+        cand = m.group(1)
+        if 2 <= len(cand) <= 4 and not any(w in cand for w in _NON_REDACT_WORDS):
+            names.add(cand)
+
+    # Legal entities (banks, companies, foundations, associations, firms)
+    known_persons = list(names)
+    for m in re.finditer(
+        r"([\u4e00-\u9fff]{2,14}(?:股份有限公司|有限公司|商業銀行|銀行|信用合作社|基金會|協會))",
+        compact_text,
+    ):
+        ent = m.group(1)
+        ent = re.sub(r"^.*?(?:之|向|於|在|與|及|對|為|由|自|經|至)", "", ent)
+        for p in known_persons:
+            if ent.startswith(p) and len(ent) > len(p) + 2:
+                ent = ent[len(p):]
+        if len(ent) >= 4 and not ent.startswith(("該", "系爭", "本件", "上開", "前開")) and ent not in {"商業銀行"}:
+            names.add(ent)
+
+    result = sorted(names, key=len, reverse=True)
+    _AUTO_REDACT_CACHE[cache_key] = result
+    return result
+
 
 def extract_char_stream(page: pymupdf.Page):
     """Return (flat_text, char_rects) skipping whitespace so line wraps never break matching."""
@@ -174,11 +264,22 @@ def highlight_region(
             annot.set_opacity(0.38)
             annot.update()
 
-    # 2b. Optional character-level de-identification (mask middle char(s) of names)
-    if redact_names:
+    # 2b. Character-level de-identification (auto-extracted by default; pass redact_names=[] to disable)
+    if redact_names is None:
+        effective_redact_names = extract_redact_names_from_doc(doc)
+    elif len(redact_names) > 0:
+        effective_redact_names = sorted(
+            set(extract_redact_names_from_doc(doc)) | set(redact_names),
+            key=len,
+            reverse=True,
+        )
+    else:
+        effective_redact_names = []
+
+    if effective_redact_names:
         flat_text, char_rects = extract_char_stream(page)
         r_shape = page.new_shape()
-        for name in redact_names:
+        for name in effective_redact_names:
             clean_name = re.sub(r"\s+", "", name)
             if len(clean_name) < 2:
                 continue
