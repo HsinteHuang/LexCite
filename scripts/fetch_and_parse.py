@@ -217,12 +217,34 @@ def anonymize_text(text: str, party_names: list[str]) -> str:
     return out
 
 
-def infer_stance(paragraph: str, in_lower_block: bool, is_lower_preamble: bool) -> str:
-    if is_lower_preamble or in_lower_block:
-        return "indirect_lower"
-    if any(k in paragraph for k in ["固非無見，惟", "固非無據，然", "固屬", "雖…惟", "部分", "尚有未洽", "與本件情形有別"]):
-        return "partial"
-    return "aligned"
+from verify_citations import step1_extract_quote, verify_citation
+
+
+def infer_stance(
+    paragraph: str,
+    in_lower_block: bool,
+    is_lower_preamble: bool,
+    quote: str = "",
+    case_id: str = "",
+    fjud_id: str | None = None,
+    fulltext_provider=None,
+):
+    """
+    Deprecated naive keyword fallback replaced by verify_citations.verify_citation().
+    Never defaults to 'aligned' when cited fulltext is unavailable (Rule 5-2 -> 'unverified').
+    """
+    is_indirect_lower = bool(is_lower_preamble or in_lower_block)
+    res = verify_citation(
+        quote=quote or paragraph,
+        case_id=case_id,
+        fjud_id=fjud_id,
+        fulltext_provider=fulltext_provider,
+        is_indirect_lower=is_indirect_lower,
+    )
+    if res.fidelity == "unverified" and is_indirect_lower:
+        res.primary_stance = "indirect_lower"
+        res.main_label = "原審見解"
+    return res
 
 
 COURT_LOOKBACK_RE = re.compile(
@@ -256,7 +278,13 @@ def unwrap_jfull_paragraphs(full_text: str) -> list[str]:
     return paragraphs
 
 
-def extract_citations(full_text: str, self_case_no: str, court_name: str, case_type: str) -> list[dict]:
+def extract_citations(
+    full_text: str,
+    self_case_no: str,
+    court_name: str,
+    case_type: str,
+    fulltext_provider=None,
+) -> list[dict]:
     paragraphs = unwrap_jfull_paragraphs(full_text)
     normalized_text = "\n".join(paragraphs)
 
@@ -301,19 +329,32 @@ def extract_citations(full_text: str, self_case_no: str, court_name: str, case_t
             year = m.group("year")
             kind = m.group("kind") or f"{case_type}判決"
             nums = [n.strip() for n in m.group("nums").split("、") if n.strip()]
+            quote = step1_extract_quote(para, m.start())
 
             for num in nums:
                 case_no = f"{resolved_court} {year} 年度{word}字第 {num} 號"
                 if self_case_no.replace(" ", "") in case_no.replace(" ", ""):
                     continue
 
-                stance = infer_stance(para, in_lower_block, is_preamble)
                 cid = re.sub(r"[^\w\u4e00-\u9fff-]+", "-", f"{resolved_court}-{year}-{word}-{num}").strip("-")
+                # Rule 1-3: verify each parallel citation independently
+                vres = infer_stance(
+                    para,
+                    in_lower_block,
+                    is_preamble,
+                    quote=quote,
+                    case_id=cid,
+                    fulltext_provider=fulltext_provider,
+                )
+                stance = vres.primary_stance
 
                 stance_labels = {
                     "aligned": "見解相符（aligned）",
                     "partial": "部分支持（partial）",
                     "indirect_lower": "原審見解（indirect_lower）",
+                    "lower_affirmed": "原審見解（最高法院維持）",
+                    "not_found": "原文找不到（not_found）",
+                    "unverified": "未核對（unverified）",
                 }
                 if cid not in cited_map:
                     cited_map[cid] = {
@@ -322,7 +363,12 @@ def extract_citations(full_text: str, self_case_no: str, court_name: str, case_t
                         "court": resolved_court,
                         "caseCategory": kind,
                         "primaryStance": stance,
-                        "summary": f"於本判決引述 {case_no}，依行文脈絡歸類為「{stance_labels.get(stance, stance)}」。",
+                        "fidelity": vres.fidelity,
+                        "attribution": vres.attribution,
+                        "missingClauses": vres.missing_clauses,
+                        "omittedText": vres.omitted_text,
+                        "sourceLocation": vres.source_location,
+                        "summary": f"於本判決引述 {case_no}，核對結果為「{stance_labels.get(stance, stance)}」。",
                         "occurrences": [],
                         "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
                         "fjudPdfUrl": None,
@@ -334,12 +380,25 @@ def extract_citations(full_text: str, self_case_no: str, court_name: str, case_t
                         "excerpt": para[:420] + ("…" if len(para) > 420 else ""),
                     }
                 )
-                # Priority: partial > aligned > indirect_lower
+                # Priority: partial > aligned > lower_affirmed > indirect_lower > not_found > unverified
+                priority = {
+                    "partial": 5,
+                    "aligned": 4,
+                    "lower_affirmed": 3,
+                    "indirect_lower": 2,
+                    "not_found": 1,
+                    "unverified": 0,
+                }
                 cur = cited_map[cid]["primaryStance"]
-                if stance == "partial" or (cur == "indirect_lower" and stance == "aligned"):
+                if priority.get(stance, 0) > priority.get(cur, 0):
                     cited_map[cid]["primaryStance"] = stance
+                    cited_map[cid]["fidelity"] = vres.fidelity
+                    cited_map[cid]["attribution"] = vres.attribution
+                    cited_map[cid]["missingClauses"] = vres.missing_clauses
+                    cited_map[cid]["omittedText"] = vres.omitted_text
+                    cited_map[cid]["sourceLocation"] = vres.source_location
                     cited_map[cid]["summary"] = (
-                        f"於本判決引述 {case_no}，依行文脈絡歸類為「{stance_labels.get(stance, stance)}」。"
+                        f"於本判決引述 {case_no}，核對結果為「{stance_labels.get(stance, stance)}」。"
                     )
 
     return list(cited_map.values())
@@ -469,6 +528,17 @@ def process_judgment_dict(doc_json: dict, fallback_jid: str = "", api_token: str
     aligned_cnt = sum(1 for c in citations if c["primaryStance"] == "aligned")
     partial_cnt = sum(1 for c in citations if c["primaryStance"] == "partial")
     lower_cnt = sum(1 for c in citations if c["primaryStance"] == "indirect_lower")
+    lower_affirmed_cnt = sum(1 for c in citations if c["primaryStance"] == "lower_affirmed")
+    not_found_cnt = sum(1 for c in citations if c["primaryStance"] == "not_found")
+    unverified_cnt = sum(1 for c in citations if c["primaryStance"] == "unverified")
+
+    fidelity_counts: dict[str, int] = {}
+    attribution_counts: dict[str, int] = {}
+    for c in citations:
+        fid = c.get("fidelity") or "unverified"
+        attr = c.get("attribution") or "unknown"
+        fidelity_counts[fid] = fidelity_counts.get(fid, 0) + 1
+        attribution_counts[attr] = attribution_counts.get(attr, 0) + 1
 
     case_obj = {
         "slug": slug,
@@ -489,6 +559,11 @@ def process_judgment_dict(doc_json: dict, fallback_jid: str = "", api_token: str
             "alignedCount": aligned_cnt,
             "partialCount": partial_cnt,
             "indirectLowerCount": lower_cnt,
+            "lowerAffirmedCount": lower_affirmed_cnt,
+            "notFoundCount": not_found_cnt,
+            "unverifiedCount": unverified_cnt,
+            "fidelityCounts": fidelity_counts,
+            "attributionCounts": attribution_counts,
         },
         "citations": citations,
     }

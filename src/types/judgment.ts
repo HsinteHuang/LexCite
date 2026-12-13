@@ -1,4 +1,14 @@
-export type StanceType = "aligned" | "partial" | "indirect_lower";
+export type StanceType =
+  | "aligned"
+  | "partial"
+  | "indirect_lower"
+  | "lower_affirmed"
+  | "not_found"
+  | "unverified";
+
+export type FidelityType = "full" | "partial" | "not_found" | "unverified";
+
+export type AttributionType = "sc_own" | "lower_affirmed" | "obiter" | "unknown";
 
 export interface CitationOccurrence {
   section: string;
@@ -17,6 +27,11 @@ export interface CitedJudgment {
   court: string;
   caseCategory: string; // e.g., "刑事判決" | "民事判決" | "刑事判例"
   primaryStance: StanceType;
+  fidelity?: FidelityType;
+  attribution?: AttributionType;
+  missingClauses?: string[];
+  omittedText?: string | null;
+  sourceLocation?: string;
   summary: string;
   relatedIssue?: string;
   relatedArgument?: string;
@@ -61,6 +76,11 @@ export interface JudgmentCase {
     alignedCount: number;
     partialCount: number;
     indirectLowerCount: number;
+    lowerAffirmedCount?: number;
+    notFoundCount?: number;
+    unverifiedCount?: number;
+    fidelityCounts?: Partial<Record<FidelityType, number>>;
+    attributionCounts?: Partial<Record<AttributionType, number>>;
   };
   citations: CitedJudgment[];
 }

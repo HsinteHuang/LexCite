@@ -78,7 +78,11 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-6 py-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <StanceBadge stance={citation.primaryStance} />
+              <StanceBadge
+                stance={citation.primaryStance}
+                attribution={citation.attribution}
+                fidelity={citation.fidelity}
+              />
               <span className="rounded bg-slate-200/70 px-2 py-0.5 text-xs font-medium text-slate-700">
                 {citation.caseCategory}
               </span>
@@ -116,6 +120,41 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
               {citation.summary}
             </p>
           </div>
+
+          {/* Citation Verification Details */}
+          {(citation.sourceLocation ||
+            (citation.missingClauses && citation.missingClauses.length > 0) ||
+            citation.omittedText) && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+              <div className="text-xs font-bold text-slate-700">
+                原文核對細節
+              </div>
+              {citation.sourceLocation && (
+                <div className="text-xs text-slate-600">
+                  <span className="font-semibold text-slate-700">原文位置：</span>
+                  {citation.sourceLocation}
+                </div>
+              )}
+              {citation.missingClauses && citation.missingClauses.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900 space-y-1">
+                  <div className="font-semibold text-amber-800">
+                    被引用裁判原文未見之分句：
+                  </div>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {citation.missingClauses.map((clause, i) => (
+                      <li key={i}>{clause}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {citation.omittedText && (
+                <div className="text-xs text-slate-600">
+                  <span className="font-semibold text-slate-700">引用方省略內容：</span>
+                  {citation.omittedText}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Related Issue & Argument */}
           {(citation.relatedIssue || citation.relatedArgument) && (

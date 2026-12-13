@@ -209,15 +209,36 @@ export default async function CaseDetailPage({
                 </div>
                 {items.length > 0 ? (
                   <ul className="mt-2.5 flex flex-wrap gap-1.5">
-                    {items.map((c) => (
-                      <li
-                        key={c.id}
-                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium shadow-2xs ${group.pillClass}`}
-                      >
-                        {c.caseNumber}
-                        {c.rocDate ? `（${c.rocDate}）` : ""}
-                      </li>
-                    ))}
+                    {items.map((c) => {
+                      const secLabel =
+                        c.attribution === "lower_affirmed"
+                          ? "原審見解"
+                          : c.attribution === "obiter"
+                          ? "附帶說明"
+                          : null;
+                      return (
+                        <li
+                          key={c.id}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium shadow-2xs ${group.pillClass}`}
+                        >
+                          <span>
+                            {c.caseNumber}
+                            {c.rocDate ? `（${c.rocDate}）` : ""}
+                          </span>
+                          {secLabel && (
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                c.attribution === "lower_affirmed"
+                                  ? "bg-sky-100 text-sky-800"
+                                  : "bg-violet-100 text-violet-800"
+                              }`}
+                            >
+                              {secLabel}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className={`mt-2.5 text-xs ${group.emptyText}`}>無</p>

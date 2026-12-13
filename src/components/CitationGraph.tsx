@@ -120,7 +120,11 @@ function CitedJudgmentNode({ data }: NodeProps<Node<CitationNodeData>>) {
         className="!h-3 !w-3 !bg-slate-400 !border-2 !border-white"
       />
       <div className="flex items-center justify-between gap-2">
-        <StanceBadge stance={citation.primaryStance} />
+        <StanceBadge
+          stance={citation.primaryStance}
+          attribution={citation.attribution}
+          fidelity={citation.fidelity}
+        />
         {citation.occurrences.length > 1 && (
           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
             引用 {citation.occurrences.length} 處
@@ -334,23 +338,39 @@ export function CitationGraph({ judgment }: { judgment: JudgmentCase }) {
       {/* Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: "all", label: `全部 (${judgment.citations.length})` },
-              {
-                key: "aligned",
-                label: `見解相符 (${judgment.stats.alignedCount})`,
-              },
-              {
-                key: "partial",
-                label: `部分支持 (${judgment.stats.partialCount})`,
-              },
-              {
-                key: "indirect_lower",
-                label: `原審見解 (${judgment.stats.indirectLowerCount})`,
-              },
-            ] as const
-          ).map((item) => {
+          {[
+            { key: "all" as const, label: `全部 (${judgment.citations.length})` },
+            { key: "aligned" as const, label: `見解相符 (${judgment.stats.alignedCount})` },
+            { key: "partial" as const, label: `部分支持 (${judgment.stats.partialCount})` },
+            {
+              key: "indirect_lower" as const,
+              label: `原審見解 (${judgment.stats.indirectLowerCount})`,
+            },
+            ...(judgment.stats.lowerAffirmedCount
+              ? [
+                  {
+                    key: "lower_affirmed" as const,
+                    label: `原審見解（維持） (${judgment.stats.lowerAffirmedCount})`,
+                  },
+                ]
+              : []),
+            ...(judgment.stats.notFoundCount
+              ? [
+                  {
+                    key: "not_found" as const,
+                    label: `原文找不到 (${judgment.stats.notFoundCount})`,
+                  },
+                ]
+              : []),
+            ...(judgment.stats.unverifiedCount
+              ? [
+                  {
+                    key: "unverified" as const,
+                    label: `未核對 (${judgment.stats.unverifiedCount})`,
+                  },
+                ]
+              : []),
+          ].map((item) => {
             const active = filter === item.key;
             return (
               <button

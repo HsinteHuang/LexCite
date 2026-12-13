@@ -1,0 +1,450 @@
+#!/usr/bin/env python3
+"""
+LexCite Citation Verification Pipeline (Citation_Verify_Rules.md)
+
+Implements Steps 1-5 of Citation_Verify_Rules.md:
+  - Step 1 (1-1..1-4): Extract quote before citation parenthesis, split parallel citations.
+  - Step 2 (2-1..2-3): Retrieve cited judgment full text (provider -> local cases -> FJUD/JDoc).
+  - Step 3 (3-1..3-4): Split quote into clauses, multi-fragment search in cited text -> fidelity.
+  - Step 4 (4-1..4-7): Top-to-bottom attribution rules (4-1..4-4, 4-6 經核 boundary, 4-7 weakest).
+  - Step 5 (5-1..5-2): Plan B merge (partial-first + secondary badge; NEVER default to aligned).
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Callable
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+CASES_DIR = REPO_ROOT / "src" / "data" / "cases"
+
+FJUD_DATA_URL_TMPL = "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id={quoted_id}"
+
+# Rule 4-7 strength order: higher value = stronger authority; weakest wins.
+ATTRIBUTION_STRENGTH = {
+    "sc_own": 3,
+    "obiter": 2,
+    "lower_affirmed": 1,
+    "unknown": 0,
+}
+
+# Rule 5-1 Plan B labels
+MAIN_LABELS = {
+    "aligned": "見解相符",
+    "partial": "部分支持",
+    "indirect_lower": "原審見解",
+    "lower_affirmed": "原審見解（最高法院維持）",
+    "not_found": "原文找不到",
+    "unverified": "未核對",
+}
+
+SECONDARY_LABELS = {
+    "lower_affirmed": "原審見解",
+    "obiter": "附帶說明",
+}
+
+
+@dataclass
+class VerificationResult:
+    fidelity: str = "unverified"  # full | partial | not_found | unverified
+    attribution: str = "unknown"  # sc_own | lower_affirmed | obiter | unknown
+    primary_stance: str = "unverified"  # aligned | partial | indirect_lower | lower_affirmed | not_found | unverified
+    main_label: str = "未核對"
+    secondary_label: str | None = None
+    missing_clauses: list[str] = field(default_factory=list)
+    omitted_text: str | None = None
+    source_location: str = ""
+    matched_clauses: list[str] = field(default_factory=list)
+
+
+def normalize_zh(text: str) -> str:
+    """Normalize whitespace and common traditional/simplified variants for robust matching."""
+    out = re.sub(r"[\s\u3000]+", "", text or "")
+    out = out.replace("台", "臺").replace("(", "（").replace(")", "）")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Step 1: Split citation quote & handle parallel citations (Rules 1-1..1-4)
+# ---------------------------------------------------------------------------
+
+def step1_extract_quote(paragraph: str, citation_match_start: int) -> str:
+    """
+    Rule 1-1 / 1-2 / 1-3:
+    Given a paragraph and the character offset where a citation (or its enclosing parenthesis)
+    starts, extract the quote by scanning backward to the previous '。' or paragraph start.
+    Each parallel citation in the same parenthesis gets its own independent verification call.
+    """
+    # If citation is inside parentheses e.g. （最高法院...、...意旨參照）, walk back to the '('
+    left_paren = max(paragraph.rfind("（", 0, citation_match_start + 1), paragraph.rfind("(", 0, citation_match_start + 1))
+    right_paren = max(paragraph.rfind("）", 0, citation_match_start + 1), paragraph.rfind(")", 0, citation_match_start + 1))
+    anchor = left_paren if left_paren > right_paren else citation_match_start
+
+    prev_period = paragraph.rfind("。", 0, anchor)
+    start = prev_period + 1 if prev_period != -1 else 0
+    quote = paragraph[start:anchor].strip()
+    return quote
+
+
+# ---------------------------------------------------------------------------
+# Step 2: Retrieve cited judgment full text (Rules 2-1..2-3)
+# ---------------------------------------------------------------------------
+
+def step2_fetch_cited_fulltext(
+    case_id: str,
+    fjud_id: str | None = None,
+    fulltext_provider: Callable[[str, str | None], str | None] | None = None,
+    cases_dir: pathlib.Path = CASES_DIR,
+) -> str | None:
+    """
+    Retrieve the cited judgment's full text using priority order:
+      1. Caller-supplied `fulltext_provider(case_id, fjud_id)` (e.g. DuckDB/Parquet, .rar, test fixtures)
+      2. Local `src/data/cases/*.json` (if cached locally)
+      3. Judicial Yuan FJUD / JDoc API (when `fjud_id` is known and reachable)
+    Returns None if full text cannot be obtained (Step 5 Rule 5-2 -> 'unverified').
+    """
+    if fulltext_provider is not None:
+        txt = fulltext_provider(case_id, fjud_id)
+        if txt:
+            return txt
+
+    if fjud_id and cases_dir.is_dir():
+        slug_prefix = fjud_id.replace(",", "-")
+        candidate = cases_dir / f"{slug_prefix}.json"
+        if candidate.is_file():
+            try:
+                data = json.loads(candidate.read_text(encoding="utf-8"))
+                if data.get("jfull"):
+                    return data["jfull"]
+            except Exception:
+                pass
+
+    return None
+
+
+def build_fjud_direct_url(fjud_id: str) -> str:
+    """Rule 2-1: Construct exact Judicial Yuan FJUD URL."""
+    quoted = urllib.parse.quote(fjud_id.strip(), safe=",")
+    return FJUD_DATA_URL_TMPL.format(quoted_id=quoted)
+
+
+# ---------------------------------------------------------------------------
+# Step 3: Check quote fidelity in cited judgment (Rules 3-1..3-4)
+# ---------------------------------------------------------------------------
+
+_CONNECTOR_PREFIX_RE = re.compile(r"^(?:又按|復按|末按|惟按|按|且|並|又|惟|然|則|是|故|而|經核)")
+
+
+def split_clauses(quote: str) -> list[str]:
+    """
+    Rule 3-1: Split quote into independent propositions by '。', '；',
+    and major comma-delimited propositions when long.
+    """
+    raw_parts = [p.strip() for p in re.split(r"[。；]+", quote or "") if p.strip()]
+    clauses: list[str] = []
+    for part in raw_parts:
+        # Strip leading rhetorical connectors that belong to the citing court
+        cleaned = _CONNECTOR_PREFIX_RE.sub("", part).strip(" ，、：:")
+        if len(cleaned) < 6:
+            continue
+        # If a single sentence contains multiple distinct comma clauses (> 45 chars),
+        # split on '，' only at strong clause boundaries so partial omissions are caught accurately.
+        sub_parts = [s.strip() for s in cleaned.split("，") if len(s.strip()) >= 6]
+        if len(cleaned) > 45 and len(sub_parts) >= 2:
+            # Group short adjacent fragments (< 14 chars) with the next fragment
+            buf = ""
+            for sp in sub_parts:
+                sp_clean = _CONNECTOR_PREFIX_RE.sub("", sp).strip()
+                if not sp_clean:
+                    continue
+                buf = f"{buf}，{sp_clean}" if buf else sp_clean
+                if len(buf) >= 16:
+                    clauses.append(buf)
+                    buf = ""
+            if buf:
+                if clauses and len(buf) < 12:
+                    clauses[-1] = f"{clauses[-1]}，{buf}"
+                else:
+                    clauses.append(buf)
+        else:
+            clauses.append(cleaned)
+    return clauses
+
+
+def _find_clause_in_text(clause: str, norm_full: str) -> tuple[int, int, str | None] | None:
+    """
+    Rule 3-2 & 3-4: Search a single clause using multiple overlapping fragments.
+    Returns (start_pos, end_pos, omitted_note) in `norm_full`, or None if not found.
+    """
+    norm_c = normalize_zh(clause)
+    if len(norm_c) < 6:
+        return None
+
+    # Strip parenthetical examples in clause if any, e.g. （如……）
+    norm_c_no_paren = re.sub(r"（[^）]{1,40}）", "", norm_c)
+
+    # 1. Direct exact or no-paren match
+    for cand in (norm_c, norm_c_no_paren):
+        if len(cand) >= 6:
+            idx = norm_full.find(cand)
+            if idx != -1:
+                return (idx, idx + len(cand), None)
+
+    # 2. Multi-fragment search (Rule 3-2): probe 3+ overlapping windows of 10-14 chars
+    probe_src = norm_c_no_paren if len(norm_c_no_paren) >= 10 else norm_c
+    win = min(12, max(8, len(probe_src) // 3))
+    if len(probe_src) <= win:
+        return None
+
+    step = max(4, (len(probe_src) - win) // 3)
+    anchors = []
+    for pos in range(0, len(probe_src) - win + 1, step):
+        frag = probe_src[pos : pos + win]
+        hit = norm_full.find(frag)
+        if hit != -1:
+            anchors.append((pos, hit))
+
+    # Require at least 2 distinct fragments matching in order within a reasonable span (<= 350 chars),
+    # which also naturally detects Rule 3-4 parenthetical omissions in the cited original!
+    if len(anchors) >= 2:
+        first_hit = anchors[0][1]
+        last_hit = anchors[-1][1] + win
+        if 0 < last_hit - first_hit <= max(350, len(probe_src) * 3):
+            omitted = None
+            span_text = norm_full[first_hit:last_hit]
+            # Rule 3-4: detect parenthetical examples present in original but omitted by citing court
+            for m_paren in re.finditer(r"（([^）]{2,60})）", span_text):
+                if m_paren.group(1) not in probe_src:
+                    omitted = f"原文括號例示：{m_paren.group(0)}"
+                    break
+            return (first_hit, last_hit, omitted)
+
+    return None
+
+
+def step3_check_fidelity(
+    quote: str,
+    cited_fulltext: str,
+) -> tuple[str, list[str], str | None, list[tuple[int, int, str]]]:
+    """
+    Rule 3-1..3-4:
+    Returns (fidelity, missing_clauses, omitted_text, matched_spans).
+    `matched_spans` is a list of (norm_start, norm_end, clause_text).
+    """
+    clauses = split_clauses(quote)
+    if not clauses:
+        return "not_found", [], None, []
+
+    norm_full = normalize_zh(cited_fulltext)
+    matched_spans: list[tuple[int, int, str]] = []
+    missing_clauses: list[str] = []
+    omitted_notes: list[str] = []
+
+    for clause in clauses:
+        res = _find_clause_in_text(clause, norm_full)
+        if res is not None:
+            s, e, omitted = res
+            matched_spans.append((s, e, clause))
+            if omitted:
+                omitted_notes.append(omitted)
+        else:
+            missing_clauses.append(clause)
+
+    if not matched_spans:
+        return "not_found", clauses, None, []
+
+    omitted_text = "；".join(dict.fromkeys(omitted_notes)) if omitted_notes else None
+    if not missing_clauses:
+        return "full", [], omitted_text, matched_spans
+    return "partial", missing_clauses, omitted_text, matched_spans
+
+
+# ---------------------------------------------------------------------------
+# Step 4: Determine attribution in cited judgment (Rules 4-1..4-7)
+# ---------------------------------------------------------------------------
+
+def _detect_source_location(norm_full: str, pos: int) -> str:
+    """Find nearest section heading before `pos` in normalized cited fulltext."""
+    prefix = norm_full[max(0, pos - 2500) : pos]
+    headings = re.findall(
+        r"(?:[一二三四五六七八九十]+、[\u4e00-\u9fff（）()0-9]{2,25}|[（(][一二三四五六七八九十]+[）)][\u4e00-\u9fff]{2,20}|本院之判斷|本院廢棄原審判決之理由|得心證之理由|理由)",
+        prefix,
+    )
+    return headings[-1] if headings else "內文段落"
+
+
+def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
+    """
+    Rules 4-1..4-6 (top-to-bottom, stop on first match):
+      4-1: Between '原審以：'/'原審係以：' and '為其心證之所由得'/'為其判斷之基礎',
+           OR before '經核於法並無違誤'/'經核於法洵無違背' (Rule 4-6).
+      4-2: After procedural dismissal ('上訴不合法'/'裁定駁回') in a '末查'/'另' + '附此敘明' block.
+      4-3: Under '本院之判斷' or '本院廢棄原審判決之理由' or '得心證之理由'.
+      4-4: After lower-court reasoning ends, sentence starting with '按' (regardless of 經核 position).
+      4-5: Otherwise 'unknown'.
+    """
+    win_before = norm_full[max(0, start - 2500) : start]
+    win_after = norm_full[end : min(len(norm_full), end + 2500)]
+    near_before = norm_full[max(0, start - 200) : start]
+    near_after = norm_full[end : min(len(norm_full), end + 250)]
+
+    # Rule 4-1: Sandwiched in 原審以...為其判斷之基礎 / 為其心證之所由得
+    m_open = list(re.finditer(r"原審(?:係)?以[：:]?", win_before))
+    m_close = list(re.finditer(r"為其心證之所由得|為其判斷之基礎|為其主要論據", win_before))
+    last_open = m_open[-1].start() if m_open else -1
+    last_close = m_close[-1].start() if m_close else -1
+    if last_open > last_close:
+        if re.search(r"為其心證之所由得|為其判斷之基礎|為其主要論據|經核於法", win_after):
+            return "lower_affirmed"
+
+    # Rule 4-6: If '經核於法並無違誤/洵無違背' appears shortly AFTER the span (and not before it),
+    # the span belongs to the lower court's reasoning being affirmed.
+    if re.search(r"經核於法(?:並無違誤|洵無違背|並無不合)", near_after) and not re.search(
+        r"經核於法(?:並無違誤|洵無違背|並無不合)", win_before
+    ):
+        return "lower_affirmed"
+
+    # Rule 4-2: Obiter after procedural dismissal ('末查'/'另' ... '附此敘明')
+    dismiss_hits = list(re.finditer(r"上訴(?:自)?非合法|上訴為不合法|應認其上訴為不合法|裁定駁回", win_before))
+    if dismiss_hits:
+        after_dismiss = win_before[dismiss_hits[-1].end() :]
+        if re.search(r"末查|另查|另按", after_dismiss) or re.search(r"附此敘明|併此敘明", near_after):
+            return "obiter"
+
+    # Rule 4-3: Under 本院之判斷 / 本院廢棄原審判決之理由 / 得心證之理由
+    if re.search(r"本院之判斷|本院廢棄原審判決之理由|本院廢棄發回之理由|得心證之理由", win_before):
+        return "sc_own"
+
+    # Rule 4-4: After lower-court reasoning ends, sentence starting with '按'
+    last_period = norm_full.rfind("。", 0, start)
+    sent_head = norm_full[last_period + 1 : min(len(norm_full), last_period + 5)]
+    if re.match(r"^(?:按|又按|復按|再按)", sent_head):
+        return "sc_own"
+
+    # Rule 4-5
+    return "unknown"
+
+
+def step4_judge_attribution(
+    cited_fulltext: str,
+    matched_spans: list[tuple[int, int, str]],
+) -> tuple[str, str]:
+    """
+    Rules 4-1..4-7:
+    Returns (attribution, source_location).
+    When clauses fall in different blocks, picks the weakest (Rule 4-7):
+      sc_own > obiter > lower_affirmed (> unknown).
+    """
+    if not matched_spans:
+        return "unknown", ""
+
+    norm_full = normalize_zh(cited_fulltext)
+    attrs: list[str] = []
+    locs: list[str] = []
+    for s, e, _ in matched_spans:
+        attrs.append(_classify_span_attribution(norm_full, s, e))
+        locs.append(_detect_source_location(norm_full, s))
+
+    # Rule 4-7: weakest among classified attributions
+    weakest = min(attrs, key=lambda a: ATTRIBUTION_STRENGTH.get(a, 0))
+    loc_summary = "；".join(dict.fromkeys(locs))
+    return weakest, loc_summary
+
+
+# ---------------------------------------------------------------------------
+# Step 5: Merge into final labels (Plan B, Rules 5-1 & 5-2)
+# ---------------------------------------------------------------------------
+
+def step5_merge_stance(
+    fidelity: str,
+    attribution: str,
+    is_indirect_lower: bool = False,
+) -> tuple[str, str, str | None]:
+    """
+    Rule 5-1 (Plan B) & Rule 5-2 (NEVER default to aligned):
+    Returns (primary_stance, main_label, secondary_label).
+    """
+    if fidelity == "unverified":
+        return "unverified", MAIN_LABELS["unverified"], None
+    if fidelity == "not_found":
+        return "not_found", MAIN_LABELS["not_found"], None
+
+    if fidelity == "partial":
+        sec = SECONDARY_LABELS.get(attribution)
+        return "partial", MAIN_LABELS["partial"], sec
+
+    # fidelity == "full"
+    if attribution == "lower_affirmed":
+        return "lower_affirmed", MAIN_LABELS["lower_affirmed"], None
+    if attribution == "obiter":
+        return "aligned", "相符", SECONDARY_LABELS["obiter"]
+    if attribution == "sc_own":
+        if is_indirect_lower:
+            return "indirect_lower", MAIN_LABELS["indirect_lower"], None
+        return "aligned", MAIN_LABELS["aligned"], None
+
+    # attribution == "unknown" even though fidelity == "full": do NOT default to aligned (Rule 5-2)
+    return "unverified", MAIN_LABELS["unverified"], None
+
+
+# ---------------------------------------------------------------------------
+# End-to-end verification entry point
+# ---------------------------------------------------------------------------
+
+def verify_citation(
+    quote: str,
+    case_id: str,
+    fjud_id: str | None = None,
+    cited_fulltext: str | None = None,
+    fulltext_provider: Callable[[str, str | None], str | None] | None = None,
+    is_indirect_lower: bool = False,
+) -> VerificationResult:
+    """
+    Execute Steps 2-5 of Citation_Verify_Rules.md for a single cited judgment.
+    `quote` should come from `step1_extract_quote(...)`.
+    """
+    text = cited_fulltext or step2_fetch_cited_fulltext(
+        case_id=case_id,
+        fjud_id=fjud_id,
+        fulltext_provider=fulltext_provider,
+    )
+    if not text:
+        p_stance, m_lbl, s_lbl = step5_merge_stance("unverified", "unknown", is_indirect_lower)
+        return VerificationResult(
+            fidelity="unverified",
+            attribution="unknown",
+            primary_stance=p_stance,
+            main_label=m_lbl,
+            secondary_label=s_lbl,
+        )
+
+    fidelity, missing, omitted, matched_spans = step3_check_fidelity(quote, text)
+    if fidelity == "not_found":
+        p_stance, m_lbl, s_lbl = step5_merge_stance("not_found", "unknown", is_indirect_lower)
+        return VerificationResult(
+            fidelity="not_found",
+            attribution="unknown",
+            primary_stance=p_stance,
+            main_label=m_lbl,
+            secondary_label=s_lbl,
+            missing_clauses=missing,
+        )
+
+    attribution, source_loc = step4_judge_attribution(text, matched_spans)
+    p_stance, m_lbl, s_lbl = step5_merge_stance(fidelity, attribution, is_indirect_lower)
+    return VerificationResult(
+        fidelity=fidelity,
+        attribution=attribution,
+        primary_stance=p_stance,
+        main_label=m_lbl,
+        secondary_label=s_lbl,
+        missing_clauses=missing,
+        omitted_text=omitted,
+        source_location=source_loc,
+        matched_clauses=[c for _, _, c in matched_spans],
+    )

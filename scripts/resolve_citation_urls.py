@@ -116,6 +116,30 @@ def build_fjud_data_url(jid: str) -> str:
     return f"https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id={encoded}"
 
 
+def probe_fjud_by_roc_date(
+    court3: str,
+    type_letter: str,
+    year: str,
+    word: str,
+    num: str,
+    jdate: str,
+) -> str | None:
+    """Fallback: probe FJUD directly when jid_index lacks the year but rocDate (jdate) is known."""
+    c4 = f"{court3}{type_letter}"
+    for suffix in (",1", ",2", "", ",3"):
+        jid = f"{c4},{year},{word},{num},{jdate}{suffix}"
+        url = build_fjud_data_url(jid)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "LexCite-Resolve/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                html = resp.read(16384).decode("utf-8", errors="ignore")
+            if "查無資料" not in html and (word in html or num in html):
+                return jid
+        except Exception:
+            continue
+    return None
+
+
 def format_roc_date_from_jdate(jdate: str) -> str | None:
     if not re.match(r"^\d{8}$", jdate or ""):
         return None
@@ -454,6 +478,8 @@ def resolve_case_file(
             type_letter=type_letter,
             preferred_jdate=pref_jdate,
         )
+        if not jid and pref_jdate and prefixes and type_letter:
+            jid = probe_fjud_by_roc_date(prefixes[0], type_letter, y, w, n, pref_jdate)
         if not jid:
             continue
 
