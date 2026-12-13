@@ -58,17 +58,20 @@
   ],
   "stats": {
     "totalCitations": 8,
-    "alignedCount": 0,
-    "partialCount": 0,
+    "alignedCount": 3,
+    "partialCount": 1,
     "indirectLowerCount": 0,
     "lowerAffirmedCount": 0,
     "notFoundCount": 0,
-    "unverifiedCount": 8,
+    "unverifiedCount": 4,
     "fidelityCounts": {
-      "unverified": 8
+      "unverified": 4,
+      "full": 3,
+      "partial": 1
     },
     "attributionCounts": {
-      "unknown": 8
+      "unknown": 4,
+      "sc_own": 4
     }
   },
   "citations": [
@@ -88,7 +91,7 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPDM-113-國審訴-1__p01-02__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDM%2c113%2c%e5%9c%8b%e5%af%a9%e8%a8%b4%2c1%2c20250513%2c9",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 1｜被告是否對劉童負有保證人地位及防免危險之注意義務",
       "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）",
@@ -132,7 +135,7 @@
       "caseNumber": "最高法院 110 年度台上字第 183 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "採納該判決意旨，闡明過失犯注意義務之違反，須以行為人客觀上有預見可能且具防止避免之可能性為要件。",
       "occurrences": [
         {
@@ -143,22 +146,22 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-110-台上-183__p14__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSM%2c110%2c%e5%8f%b0%e4%b8%8a%2c183%2c20211215%2c1",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 1｜被告是否負有注意義務及預見可能性",
       "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": "full",
+      "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "理由"
     },
     {
       "id": "TPSM-112-台上-1663",
       "caseNumber": "最高法院 112 年度台上字第 1663 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "partial",
       "summary": "採納該判決意旨，說明不純正不作為犯之「保證人地位」來源，以及違反注意義務與結果間具相當因果關係時應負過失責任。",
       "occurrences": [
         {
@@ -169,22 +172,26 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-112-台上-1663__p14__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSM%2c112%2c%e5%8f%b0%e4%b8%8a%2c1663%2c20240530%2c1",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 2｜被告之不作為是否具保證人地位並與死亡結果具相當因果關係",
       "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
-      "fidelity": "unverified",
-      "attribution": "unknown",
-      "missingClauses": [],
+      "fidelity": "partial",
+      "attribution": "sc_own",
+      "missingClauses": [
+        "具保證人地位之行為人，客觀上並非不能注意",
+        "違反注意義務，於客觀上可歸責於其過失行為而具相當因果關係",
+        "即應就其預見可能性之結果負過失犯罪責"
+      ],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "（四）對於犯罪結果之發生"
     },
     {
       "id": "TPSM-112-台上-5249",
       "caseNumber": "最高法院 112 年度台上字第 5249 號",
       "court": "最高法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "與 112 年度台上字第 1663 號合併援引，採為判斷保證人地位、危險源監督義務及過失不純正不作為犯相當因果關係之依據。",
       "occurrences": [
         {
@@ -195,15 +202,15 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-112-台上-5249__p14__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSM%2c112%2c%e5%8f%b0%e4%b8%8a%2c5249%2c20240111%2c1",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 2｜被告之不作為是否具保證人地位並與死亡結果具相當因果關係",
       "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（有罪）",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": "full",
+      "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "（二）對於犯罪結果之發生"
     },
     {
       "id": "TPSM-40-台上-86",
@@ -221,7 +228,7 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-40-台上-86__p36__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSM%2c40%2c%e5%8f%b0%e4%b8%8a%2c86%2c19510326%2c1",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
       "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
@@ -247,7 +254,7 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-76-台上-4986__p36__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSM%2c76%2c%e5%8f%b0%e4%b8%8a%2c4986%2c19870730%2c1",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
       "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
@@ -262,7 +269,7 @@
       "caseNumber": "最高法院 92 年台上字第 128 號",
       "court": "最高法院",
       "caseCategory": "刑事判例",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "於無罪部分採納該判例意旨，確認檢察官對犯罪事實負實質舉證責任，基於無罪推定原則，舉證不足應為無罪判決。",
       "occurrences": [
         {
@@ -273,15 +280,15 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPSM-92-台上-128__p36__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSM%2c92%2c%e5%8f%b0%e4%b8%8a%2c128%2c20030109",
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 3｜第 26、44 號工作紀錄是否構成行使業務登載不實文書罪",
       "relatedArgument": "論點二｜無罪部分之嚴格證明與無罪推定原則（無罪）",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": "full",
+      "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "理由"
     }
   ]
 }

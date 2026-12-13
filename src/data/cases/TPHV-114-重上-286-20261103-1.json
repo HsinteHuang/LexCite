@@ -65,17 +65,20 @@
   ],
   "stats": {
     "totalCitations": 6,
-    "alignedCount": 0,
+    "alignedCount": 1,
     "partialCount": 0,
     "indirectLowerCount": 1,
     "lowerAffirmedCount": 0,
-    "notFoundCount": 0,
-    "unverifiedCount": 5,
+    "notFoundCount": 4,
+    "unverifiedCount": 0,
     "fidelityCounts": {
-      "unverified": 6
+      "partial": 1,
+      "full": 1,
+      "not_found": 4
     },
     "attributionCounts": {
-      "unknown": 6
+      "unknown": 5,
+      "sc_own": 1
     }
   },
   "citations": [
@@ -112,20 +115,20 @@
           "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDV-113-重訴-164__p13__o3.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TYDV%2c113%2c%e9%87%8d%e8%a8%b4%2c164%2c20241115%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
+      "fidelity": "partial",
       "attribution": "unknown",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "內文段落"
     },
     {
       "id": "TPSV-113-台簡上-22",
       "caseNumber": "最高法院 113 年度台簡上字第 22 號",
       "court": "最高法院",
       "caseCategory": "民事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "採納該判決意旨，闡明民法第 92 條第 1 項「明知或可得而知」屬內在心理狀態，於欠缺直接證據時，得由外在表徵及客觀狀況綜合間接或情況證據依經驗及論理法則判斷。",
       "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
       "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
@@ -138,20 +141,20 @@
           "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TPSV-113-台簡上-22__p05__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c113%2c%e5%8f%b0%e7%b0%a1%e4%b8%8a%2c22%2c20240612%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": "full",
+      "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "四、本院判斷"
     },
     {
       "id": "TYDM-114-審金訴-1411",
       "caseNumber": "臺灣桃園地方法院 114 年度審金訴字第 1411 號",
       "court": "臺灣桃園地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "not_found",
       "summary": "採信該刑事判決認定之事實，確認訴外人李○穎、郭○谷佯為達○○司員工向上訴人收取 312 萬元及 125 萬元並交付偽造憑證，犯三人以上共同詐欺取財及洗錢罪。",
       "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
       "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
@@ -164,11 +167,14 @@
           "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDM-114-審金訴-1411__p06__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TYDM%2c114%2c%e5%af%a9%e9%87%91%e8%a8%b4%2c1411%2c20250627%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
+      "fidelity": "not_found",
       "attribution": "unknown",
-      "missingClauses": [],
+      "missingClauses": [
+        "經李○穎、郭○谷於原法院114年度審金訴字第1411號刑事案件審理中坦認犯三人以上共同犯詐欺取財罪、一般洗錢罪犯行",
+        "經原法院114年度審金訴字第1411號及本院115年度上訴字第514號刑事判決在"
+      ],
       "omittedText": null,
       "sourceLocation": ""
     },
@@ -177,7 +183,7 @@
       "caseNumber": "臺灣高等法院 115 年度上訴字第 514 號",
       "court": "臺灣高等法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "not_found",
       "summary": "與原法院 114 年度審金訴字第 1411 號併列援引，確認向本案上訴人取款之詐欺集團成員業經刑事二審判決論罪在案。",
       "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
       "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
@@ -190,11 +196,14 @@
           "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TPHM-115-上訴-514__p06__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHM%2c115%2c%e4%b8%8a%e8%a8%b4%2c514%2c20260304%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
+      "fidelity": "not_found",
       "attribution": "unknown",
-      "missingClauses": [],
+      "missingClauses": [
+        "經李○穎、郭○谷於原法院114年度審金訴字第1411號刑事案件審理中坦認犯三人以上共同犯詐欺取財罪、一般洗錢罪犯行",
+        "經原法院114年度審金訴字第1411號及本院115年度上訴字第514號刑事判決在"
+      ],
       "omittedText": null,
       "sourceLocation": ""
     },
@@ -203,7 +212,7 @@
       "caseNumber": "臺灣桃園地方法院 114 年度審簡字第 68 號",
       "court": "臺灣桃園地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "not_found",
       "summary": "採信該刑事判決認定之事實，確認「舒○君」所用門號係訴外人車○寶以 300 元代價提供詐欺集團使用並構成幫助詐欺取財罪。",
       "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
       "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
@@ -216,11 +225,14 @@
           "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/TYDM-114-審簡-68__p06__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TYDM%2c114%2c%e5%af%a9%e7%b0%a1%2c68%2c20250821%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
+      "fidelity": "not_found",
       "attribution": "unknown",
-      "missingClauses": [],
+      "missingClauses": [
+        "亦經車○寶於原法院114年度審簡字第68號刑事案件審理中供承在卷",
+        "經該刑事判決認車○寶犯幫助犯詐欺取財罪在"
+      ],
       "omittedText": null,
       "sourceLocation": ""
     },
@@ -229,7 +241,7 @@
       "caseNumber": "臺灣雲林地方法院 113 年度訴字第 564 號",
       "court": "臺灣雲林地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "not_found",
       "summary": "採信該另案刑事判決所載事實，證明林○渝與呂○晉早於 112 年 11 月 9 日即曾共同承作另名詐欺被害人康○娥土地抵押貸款案件，足證二人證稱互不相識均非屬實。",
       "relatedIssue": "爭點 2｜相對人是否明知或可得而知第三人詐欺",
       "relatedArgument": "論點二｜相對人及代理人明知或可得而知第三人詐欺（四、㈡）",
@@ -242,11 +254,13 @@
           "highlightImage": "/screenshots/TPHV-114-重上-286-20261103-1/ULDM-113-訴-564__p09__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=ULDM%2c113%2c%e8%a8%b4%2c564%2c20250206%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
+      "fidelity": "not_found",
       "attribution": "unknown",
-      "missingClauses": [],
+      "missingClauses": [
+        "佐以另案被害人即訴外人康○娥於112年11月間同樣遭以LINE群組假投資之詐騙手法……詐騙集團成員遂介紹康○娥向通訊軟體LINE暱稱「鄒○逸」、「銀行融資-林○羲專員"
+      ],
       "omittedText": null,
       "sourceLocation": ""
     }

@@ -343,7 +343,7 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
       4-4: After lower-court reasoning ends, sentence starting with '按' (regardless of 經核 position).
       4-5: Otherwise 'unknown'.
     """
-    win_before = norm_full[max(0, start - 2500) : start]
+    win_before = norm_full[max(0, start - 5000) : start]
     win_after = norm_full[end : min(len(norm_full), end + 2500)]
     near_before = norm_full[max(0, start - 200) : start]
     near_after = norm_full[end : min(len(norm_full), end + 250)]
@@ -364,26 +364,30 @@ def _classify_span_attribution(norm_full: str, start: int, end: int) -> str:
         if re.search(r"末查|另查|另按", after_dismiss) or re.search(r"附此敘明|併此敘明", near_after):
             return "obiter"
 
-    # Rule 4-3: Under 本院之判斷 / 本院廢棄原審判決之理由 / 得心證之理由
-    if re.search(r"本院之判斷|本院廢棄原審判決之理由|本院廢棄發回之理由|得心證之理由", win_before):
+    # Rule 4-3: Under 本院之判斷 / 本院判斷 / 本院廢棄原審判決之理由 / 得心證之理由
+    if re.search(r"本院(?:之)?判斷|本院廢棄原審判決之理由|本院廢棄發回之理由|得心證之理由", win_before):
         return "sc_own"
 
     # Rule 4-4 (G3): After lower-court reasoning ends, sentence or paragraph starting with '按'
     # (allows optional section numbering like '四、按' or '（一）按'), as well as subsequent
     # sentences in the same '按' paragraph (e.g. starting with '又'/'再'/'且'/'復'/'另')
-    # until '原審', '經核', or the next section heading. '上訴論旨' before '按' does not exclude it.
+    # until '原審', '經核', or the next top-level section heading. '上訴論旨' before '按' does not exclude it.
     _NUM_PREFIX = r"(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[）)]|[0-9]+[、.])?"
     last_period = norm_full.rfind("。", 0, start)
     sent_head = norm_full[last_period + 1 : min(len(norm_full), last_period + 12)]
-    if re.match(rf"^{_NUM_PREFIX}(?:按|又按|復按|再按|末按|惟按)", sent_head):
+    if re.match(rf"^{_NUM_PREFIX}(?:按|又按|復按|再按|末按|惟按|復查)", sent_head):
         return "sc_own"
     if last_open <= last_close:
+        if re.match(rf"^{_NUM_PREFIX}又", sent_head):
+            return "sc_own"
         after_lower = win_before[max(last_close, 0) :]
-        an_matches = list(re.finditer(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按)", after_lower))
+        an_matches = list(re.finditer(rf"(?:^|。){_NUM_PREFIX}(?:按|又按|復按|再按|惟按)", after_lower))
         if an_matches:
             since_an = after_lower[an_matches[-1].end() :]
-            next_section_re = r"。?(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[）)])"
-            if not re.search(r"原審|經核|據上論結", since_an) and not re.search(next_section_re, since_an):
+            next_section_re = r"。(?:[一二三四五六七八九十]+、)"
+            if not re.search(r"原審(?:係)?以|原判決(?:說明|認定|謂)|經核于|經核於|據上論結", since_an) and not re.search(
+                next_section_re, since_an
+            ):
                 return "sc_own"
 
     # Rule 4-5
