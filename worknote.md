@@ -75,6 +75,67 @@
 
 ---
 
+## 實測腳本（請 Claude Code 於有 DuckDB 環境執行驗證）
+
+> 請執行以下 Python 腳本（需 `duckdb`），驗證 **第 5 項（Hive 分區單一來源無欄位衝突）**、**第 1 項（鎖定 `extractor_version` 不誤報重複）** 與 **第 2 項（跨月包取最新版規則）**，並將實測結果填入下方「複核紀錄」。
+
+```python
+import tempfile, pathlib, duckdb
+
+with tempfile.TemporaryDirectory() as tmp:
+    base = pathlib.Path(tmp)
+    con = duckdb.connect()
+
+    # 1. 建立模擬 Hive 分區（檔案內不含 extractor_version / pkg_year / pkg_month）
+    for ver in ["v1.0.0", "v2.0.0"]:
+        for m, ts, pkg in [("202501", "2025-02-01 00:00:00", "202501"),
+                           ("202503", "2025-04-01 00:00:00", "202503")]:
+            p = base / "judgments" / f"extractor_version={ver}" / "pkg_year=2025" / f"pkg_month={m}"
+            p.mkdir(parents=True, exist_ok=True)
+            rows = f"('JID_DUP', '{pkg}', TIMESTAMP '{ts}')"
+            if m == "202501":
+                rows += f", ('JID_ONLY1', '{pkg}', TIMESTAMP '{ts}')"
+            con.execute(f"""
+                COPY (SELECT * FROM (VALUES {rows}) t(jid, source_pkg, ingested_at))
+                TO '{(p / "data.parquet").as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
+            """)
+
+    # 2. 驗證第 5 項：hive_partitioning=true 自動帶出 3 個分區鍵且無衝突
+    cols = con.execute(f"""
+        DESCRIBE SELECT * FROM read_parquet('{base.as_posix()}/judgments/**/*.parquet', hive_partitioning=true)
+    """).fetchall()
+    print("Schema:", [(c[0], c[1]) for c in cols])
+
+    # 3. 驗證第 1 項：鎖定 v1.0.0 後，dup_jids 應為 1（僅 JID_DUP），不會把 v1/v2 算成重複
+    dup = con.execute(f"""
+        SELECT COUNT(*) AS dup_jids, COALESCE(SUM(n) - COUNT(*), 0) AS extra_rows
+        FROM (
+            SELECT jid, COUNT(*) AS n
+            FROM read_parquet('{base.as_posix()}/judgments/**/*.parquet', hive_partitioning=true)
+            WHERE extractor_version = 'v1.0.0'
+            GROUP BY jid HAVING n > 1
+        )
+    """).fetchone()
+    print("Dup check (expect (1, 1)):", dup)
+
+    # 4. 驗證第 2 項：judgments_latest 與單筆全文取版應選到 202503
+    latest = con.execute(f"""
+        SELECT jid, source_pkg, pkg_month, extractor_version
+        FROM read_parquet('{base.as_posix()}/judgments/**/*.parquet', hive_partitioning=true)
+        WHERE extractor_version = 'v1.0.0' AND jid = 'JID_DUP'
+        ORDER BY pkg_month DESC, ingested_at DESC
+        LIMIT 1
+    """).fetchone()
+    print("Latest (expect 202503):", latest)
+```
+
+* **預期結果**：
+  * `Schema` 正常帶出 `extractor_version`、`pkg_year`、`pkg_month`（無欄位重複或型別衝突）。
+  * `Dup check` 回傳 `(1, 1)`。
+  * `Latest` 取到 `source_pkg='202503'`、`pkg_month=202503`（註：Hive 分區目錄帶出的 `pkg_month` 型別為 `BIGINT` 或 `VARCHAR`，可一併確認實際回傳型別）。
+
+---
+
 ## 複核紀錄（由 Claude Code 填寫）
 
 | 項目 | 複核結果 | 複核 commit | 備註 |
