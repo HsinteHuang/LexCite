@@ -122,8 +122,9 @@
 
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
-| `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重） |
+| `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重；跨月全域查詢需經 `judgments_latest` 取最新版） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（如 `202501` 或 `202501_Update1`，供追溯與重打包覆蓋比對） |
+| `ingested_at` | `TIMESTAMP` | 轉檔寫入時間（UTC，供跨月包或 `Update` 版本衝突時依 `pkg_month DESC, ingested_at DESC` 取最新版） |
 | `court_code` | `VARCHAR` | 法院前 3 碼（如 `TPS`、`TPH`、`TPD`） |
 | `court_name` | `VARCHAR` | 法院中文名稱（如 `最高法院`） |
 | `case_type` | `VARCHAR` | 案類（`民事` / `刑事` / `行政` / `懲戒` / `憲法`） |
@@ -163,33 +164,52 @@
 
 ## 七、DuckDB 本機分析範例（Python）
 
+> [!IMPORTANT]
+> **跨月去重原則**：同一筆 `JID` 可能出現在不同月份的月包，或在 `Update` 版中被更正。進行全域計量統計時，**一律透過 `judgments_latest` View 查詢**（依 `pkg_month DESC, ingested_at DESC` 取最新版），避免重複計算。
+
 ```python
+import os
 import duckdb
 
-# 範例 1：跨 30 年案由與法院件數統計（只讀主表小欄位，秒出結果）
-df = duckdb.sql("""
+PARQUET_DIR = os.environ.get("PARQUET_DIR", "D:/LexCite/parquet").replace("\\", "/")
+con = duckdb.connect()
+
+# 0. 建立全域去重 View（依 jid 取最新月包／最新入庫版本）
+con.execute(f"""
+    CREATE OR REPLACE VIEW judgments_latest AS
+    SELECT *
+    FROM read_parquet('{PARQUET_DIR}/judgments/**/*.parquet', hive_partitioning=true)
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY jid
+        ORDER BY pkg_month DESC, ingested_at DESC
+    ) = 1
+""")
+
+# 範例 1：跨 30 年案由與法院件數統計（查 judgments_latest，不重複計算）
+df = con.execute("""
     SELECT
         court_name,
         jyear,
         COUNT(*) AS case_count,
         AVG(text_len) AS avg_chars
-    FROM 'G:/我的雲端硬碟/LexCite/parquet/judgments/**/*.parquet'
+    FROM judgments_latest
     WHERE jtitle LIKE '%損害賠償%'
     GROUP BY court_name, jyear
     ORDER BY jyear DESC, case_count DESC
 """).df()
 df.to_csv("damage_stats.csv", index=False, encoding="utf-8-sig")
 
-# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」
-top_cited = duckdb.sql("""
+# 範例 2：關聯 JOIN 計算「全台灣被引用最多次的前 20 名判決」（同時對應最新判決主表與去重後引用邊）
+top_cited = con.execute(f"""
     SELECT
         e.target_case_key,
         COUNT(DISTINCT e.source_jid) AS cited_by_cases,
         MIN(j.jdate) AS first_cited_date,
         MAX(j.jdate) AS last_cited_date
-    FROM 'G:/我的雲端硬碟/LexCite/parquet/citation_edges/**/*.parquet' e
-    JOIN 'G:/我的雲端硬碟/LexCite/parquet/judgments/**/*.parquet' j
+    FROM read_parquet('{PARQUET_DIR}/citation_edges/**/*.parquet', hive_partitioning=true) e
+    JOIN judgments_latest j
       ON e.source_jid = j.jid
+     AND e.pkg_month = j.pkg_month
     GROUP BY e.target_case_key
     ORDER BY cited_by_cases DESC
     LIMIT 20
