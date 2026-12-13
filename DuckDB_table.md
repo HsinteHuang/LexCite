@@ -115,8 +115,10 @@
 
 > [!TIP]
 > **切檔與轉檔工程設計原則**：
-> 1. **依月包切檔**：司法院重打包某個月（如 `202501_Update1.rar`）時，只需重轉並覆蓋單一 `pkg_year=2025/pkg_month=202501/data.parquet`（約 150～200 MB），不必重讀整年 2～3 GB；查詢時以 `**/*.parquet` 即可跨 30 年全域掃描。
-> 2. **兩段式轉檔＋規則版本隔離**：先將 `.rar` 原始 8 欄無損轉寫為 `judgments_fulltext`（**Step 1**），再由 `judgments_fulltext` 抽取出其餘 3 張結構化分析表（**Step 2**）。日後改良主文／法條／引用抽取規則時，只需遞增 `extractor_version`（例如 `v1.0.0` → `v2.0.0`）重算 Step 2，舊版結果完整保留供差異比對與論文重現，永遠不需再重拆 369 個 `.rar`。
+> 1. **依月包切檔與全域掃描規則**：司法院重打包某個月（如 `202501_Update1.rar`）時，只需重轉並覆蓋單一 `pkg_year=2025/pkg_month=202501/data.parquet`（約 150～200 MB），不必重讀整年 2～3 GB。查詢時全文表可直接以 `**/*.parquet` 跨月掃描；**三張衍生表因含多版本目錄，查詢時須先以 `WHERE extractor_version = ...` 指定版本**，再以 `**/*.parquet` 跨月掃描。
+> 2. **兩段式轉檔＋規則版本隔離**：先將 `.rar` 原始 8 欄（另附 `source_pkg`、`ingested_at`）無損轉寫為 `judgments_fulltext`（**Step 1**），再由 `judgments_fulltext` 抽取出其餘 3 張結構化分析表（**Step 2**）。日後改良主文／法條／引用抽取規則時，只需遞增 `extractor_version`（例如 `v1.0.0` → `v2.0.0`）重算 Step 2，舊版結果完整保留供差異比對與論文重現，永遠不需再重拆 369 個 `.rar`。
+> 3. **單一來源分區鍵（不重複寫入檔案）**：`extractor_version`、`pkg_year`、`pkg_month` 三個分區鍵**只存於 Hive 分區路徑**，寫入 `.parquet` 檔時不重複寫入檔案欄位，讀取時統一由 `read_parquet(..., hive_partitioning=true)` 自動帶出，避免欄位名稱衝突或型別不一致。
+> 4. **`Update` 重打包的衍生表重算規則**：當月包發生 `Update` 覆蓋全文表時，**已發布（論文已引用）的舊 `extractor_version` 凍結不重算**（確保既有數據可重現），**僅重算目前使用中的 `extractor_version`**，並於 `synced_rar_manifest.json`（或轉檔紀錄 log）記下該次重算的 `pkg_month`、`source_pkg` 與 `extractor_version`。
 
 #### 表 1：`judgments/extractor_version=<ver>/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（判決主表，不含 `JFULL`）
 
@@ -125,7 +127,7 @@
 | `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重；跨月全域查詢需經 `judgments_latest` 取最新版） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（如 `202501` 或 `202501_Update1`，供追溯與重打包覆蓋比對） |
 | `ingested_at` | `TIMESTAMP` | 轉檔寫入時間（UTC，供跨月包或 `Update` 版本衝突時依 `pkg_month DESC, ingested_at DESC` 取最新版） |
-| `extractor_version` | `VARCHAR` | 抽取規則版本號（如 `v1.0.0`，亦可由 Hive 分區目錄自動帶出，供新舊規則比對與論文方法論重現） |
+| `extractor_version` | `VARCHAR` *(Hive 分區)* | 抽取規則版本號（如 `v1.0.0`；**由分區目錄提供，不存於檔案內**，讀取時由 `hive_partitioning=true` 帶出） |
 | `court_code` | `VARCHAR` | 法院前 3 碼（如 `TPS`、`TPH`、`TPD`） |
 | `court_name` | `VARCHAR` | 法院中文名稱（如 `最高法院`） |
 | `case_type` | `VARCHAR` | 案類（`民事` / `刑事` / `行政` / `懲戒` / `憲法`） |
@@ -144,7 +146,7 @@
 | :--- | :--- | :--- |
 | `source_jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `source_jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
-| `extractor_version` | `VARCHAR` | 抽取規則版本號（如 `v1.0.0`，確保與對應版本的 `judgments`、`statute_mentions` 一致） |
+| `extractor_version` | `VARCHAR` *(Hive 分區)* | 抽取規則版本號（如 `v1.0.0`；**由分區目錄提供，不存於檔案內**） |
 | `target_case_key` | `VARCHAR` | 被引用案號標準鍵（如 `TPS-112-台上-1663`） |
 | `target_jid` | `VARCHAR` | 經 `jid_index` 反查定位之完整 6 段 `JID`（可為 NULL） |
 | `stance` | `VARCHAR` | 引用立場（`aligned` / `partial` / `indirect_lower` 等，供進階計量） |
@@ -156,12 +158,13 @@
 | :--- | :--- | :--- |
 | `jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
-| `extractor_version` | `VARCHAR` | 抽取規則版本號（如 `v1.0.0`） |
+| `extractor_version` | `VARCHAR` *(Hive 分區)* | 抽取規則版本號（如 `v1.0.0`；**由分區目錄提供，不存於檔案內**） |
 | `law_name` | `VARCHAR` | 法規名稱（如 `民法`、`刑法`、`民事訴訟法`） |
 | `article_no` | `VARCHAR` | 條文編號（如 `第184條`、`第276條`） |
 
 #### 表 4：`judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（全文表，垂直分割）
-* **欄位**：`jid`（PK）、`jfull`（`VARCHAR` 完整全文）、`jpdf`（`VARCHAR` 司法院 PDF 網址）。
+* **欄位**：`jid`（PK）、`source_pkg`（`VARCHAR`，來源月包識別）、`ingested_at`（`TIMESTAMP`，轉檔寫入時間）、`jfull`（`VARCHAR` 完整全文）、`jpdf`（`VARCHAR` 司法院 PDF 網址）。
+* **單筆取版規則**：當 `process_gdrive_queue.py` 依 `jid` 跨月包或跨重打包查詢全文時，比照 `judgments_latest` 以 **`ORDER BY pkg_month DESC, ingested_at DESC LIMIT 1`** 取得最新版本；Step 2 抽取衍生表時亦直接沿用該列之 `source_pkg` 與 `ingested_at`。
 * **寫入最佳化**：轉檔寫出時先 **`ORDER BY jid`**，並設定 **`COMPRESSION ZSTD`** 與較小的 **`ROW_GROUP_SIZE 10000`**（預設 122,880 列對長文過大）。如此 `process_gdrive_queue.py` 查單筆 `JID` 時可透過 Row Group Min/Max 剪枝，僅需讀取約 20～30 MB 壓縮區塊（單月檔約 1/10；解壓至記憶體約 120～150 MB）即可取得全文。
 * 平常跑計量分析完全不碰此表；僅在需要全文檢索、單案建圖或送 **Gemini API** 抽取新變數時依 `jid` 精準讀取，可無損取代 `.rar` 作為免解壓母檔。
 
@@ -224,7 +227,7 @@ top_cited = con.execute(f"""
 """).df()
 print(top_cited)
 
-# 範例 3：轉檔完成後驗證跨月重複規模（必跑檢查）
+# 範例 3：轉檔完成後驗證跨月重複規模（必跑檢查；鎖定單一 extractor_version）
 dup_check = con.execute(f"""
     SELECT
         COUNT(*) AS dup_jids,
@@ -232,6 +235,7 @@ dup_check = con.execute(f"""
     FROM (
         SELECT jid, COUNT(*) AS n
         FROM read_parquet('{PARQUET_DIR}/judgments/**/*.parquet', hive_partitioning=true)
+        WHERE extractor_version = '{EXTRACTOR_VER}'
         GROUP BY jid
         HAVING n > 1
     )
@@ -239,8 +243,8 @@ dup_check = con.execute(f"""
 print(dup_check)
 ```
 
-* **判讀方式**：
-  * `dup_jids = 0`：目前全庫無跨月重複；`judgments_latest` 仍建議保留以防日後 `Update` 出錯。
+* **判讀方式**（本檢查針對單一 `extractor_version` 內的跨月包重複，不會把不同版本誤判為重複）：
+  * `dup_jids = 0`：目前該版本全庫無跨月重複；`judgments_latest` 仍建議保留以防日後 `Update` 出錯。
   * `dup_jids > 0`：可抽查重複 `jid` 比對各版 `JFULL` 差異（確認屬內容補正或單純重送），並於實證研究方法論中交代此去重規則。
 
 ---
@@ -250,9 +254,9 @@ print(dup_check)
 由於 Google Drive 具備 **5 TB 空間**，全套 `.rar`（`52.43 GB`）與全套 Parquet（約 `60～75 GB`）合計僅約 `120 GB`（佔總配額不到 3%），因此**不需急於刪除 `.rar`**，可直接採用「**本機轉歷史全庫 ＋ Google Drive 雙軌冷備份 ＋ GCP 增量更新**」架構：
 
 ### 1. 若未來要退場 `.rar` 前的 3 個必備前提
-1. **必須完整保留 `JFULL` 全文（無損轉存）**：只有把原始 8 欄（含完整 `JFULL` 與 `JPDF`）無損寫入 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`，並核對總筆數與 `.rar` 100% 相等，才可取代 `.rar`；若只轉出不含全文的計量表，**嚴禁刪除 `.rar`**。
+1. **必須完整保留 `JFULL` 全文（無損轉存）**：只有把原始 8 欄（含完整 `JFULL` 與 `JPDF`，另附 `source_pkg` 與 `ingested_at` 兩個追溯欄位）無損寫入 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`，並核對總筆數與 `.rar` 100% 相等，才可取代 `.rar`；若只轉出不含全文的計量表，**嚴禁刪除 `.rar`**。
 2. **既有自動化腳本先完成切換**：`scripts/process_gdrive_queue.py` 需先從「下載 `.rar` + `unar` 解壓」改為「由 DuckDB 讀取單月 Parquet 擷取單筆 JSON」；`scripts/opendata_sync.py` 需改用 `synced_rar_manifest.json` 追蹤已同步月份，達成「抓新 `.rar` → 轉寫單月 Parquet → 刪除暫存 `.rar`」。
-3. **保留司法院重打包（`Update`）追蹤**：在 `synced_rar_manifest.json` 記錄各月份最新已入庫的 `(filename, size_bytes)`；GCP 每月全庫 `HEAD` 掃描偵測到新 `Update` 檔或大小變更時，僅需重轉該單月 `pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet` 覆蓋即可。
+3. **保留司法院重打包（`Update`）追蹤與版本凍結規則**：在 `synced_rar_manifest.json` 記錄各月份最新已入庫的 `(filename, size_bytes)`；GCP 每月全庫 `HEAD` 掃描偵測到新 `Update` 檔或大小變更時，先覆蓋該單月全文表 `judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`，**已發布（論文已引用）的舊 `extractor_version` 凍結不重算，僅重算目前使用中的 `extractor_version`**，並於 `synced_rar_manifest.json`（或轉檔 log）記錄重算月份與版本。
 
 ### 2. 建議三階段上線順序
 
