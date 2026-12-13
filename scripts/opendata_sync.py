@@ -339,8 +339,9 @@ def run_oauth_setup():
         input("then press Enter here to automatically delete the temp file...")
 
 
-def probe_fileset_info(token: str, fileset: dict) -> dict:
-    """Fetch filename and byte size via HEAD (with Range GET fallback) without downloading the body."""
+def probe_fileset_info(token: str, fileset: dict, retries: int = 3) -> dict:
+    """Fetch filename and byte size via HEAD (with Range GET fallback) with automatic retries."""
+    import time
     import urllib.parse
 
     fs_id = fileset["fileSetId"]
@@ -368,22 +369,30 @@ def probe_fileset_info(token: str, fileset: dict) -> dict:
                 size_bytes = 0
         return filename, size_bytes
 
-    try:
-        req = urllib.request.Request(url, headers=headers, method="HEAD")
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            filename, size_bytes = _extract(resp)
-            if size_bytes > 0 or filename:
-                return {**fileset, "filename": filename, "size_bytes": size_bytes}
-    except Exception:
-        pass
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=headers, method="HEAD")
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                filename, size_bytes = _extract(resp)
+                if size_bytes > 0 or filename:
+                    return {**fileset, "filename": filename, "size_bytes": size_bytes}
+        except Exception as exc:
+            last_err = exc
 
-    try:
-        req = urllib.request.Request(url, headers={**headers, "Range": "bytes=0-0"}, method="GET")
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            filename, size_bytes = _extract(resp)
-            return {**fileset, "filename": filename, "size_bytes": size_bytes}
-    except Exception as exc:
-        return {**fileset, "filename": "", "size_bytes": 0, "error": str(exc)}
+        try:
+            req = urllib.request.Request(url, headers={**headers, "Range": "bytes=0-0"}, method="GET")
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                filename, size_bytes = _extract(resp)
+                if size_bytes > 0 or filename:
+                    return {**fileset, "filename": filename, "size_bytes": size_bytes}
+        except Exception as exc:
+            last_err = exc
+
+        if attempt < retries:
+            time.sleep(attempt * 2)
+
+    return {**fileset, "filename": "", "size_bytes": 0, "error": str(last_err or "probe failed")}
 
 
 def list_drive_existing_files(folder_id: str, service=None) -> dict[str, dict]:
@@ -464,10 +473,14 @@ def verify_local_dir(token: str, filesets: list[dict], local_dir: pathlib.Path) 
         if f["format"] in {"RAR", "7Z", "ZIP"} and "Delete" not in f["title"]
     ]
     print(f"OpenData category 051 archives (excluding Delete-Infor): {len(archives)}")
-    print("Probing remote filenames and exact byte sizes (HEAD requests, no download)...")
+    print("Probing remote filenames and exact byte sizes (2 threads, 3 retries, no download)...")
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        probed = list(pool.map(lambda fs: probe_fileset_info(token, fs), archives))
+    probed = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for idx, res in enumerate(pool.map(lambda fs: probe_fileset_info(token, fs, retries=3), archives), 1):
+            probed.append(res)
+            if idx % 50 == 0 or idx == len(archives):
+                print(f"  Probed {idx}/{len(archives)}...", flush=True)
 
     local_archives = {
         p.name: p
@@ -672,10 +685,10 @@ def print_inventory(token: str, filesets: list[dict], folder_id: str):
         if f["format"] in {"RAR", "7Z", "ZIP"} and "Delete" not in f["title"]
     ]
     print(f"Total filesets in category 051: {len(filesets)} (archives excluding Delete-Infor: {len(archives)})")
-    print("Probing file sizes...")
+    print("Probing file sizes (2 threads, 3 retries)...")
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        probed = list(pool.map(lambda fs: probe_fileset_info(token, fs), archives))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        probed = list(pool.map(lambda fs: probe_fileset_info(token, fs, retries=3), archives))
 
     existing = {}
     if folder_id:
