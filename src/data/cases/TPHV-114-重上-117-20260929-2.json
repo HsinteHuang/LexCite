@@ -65,16 +65,17 @@
   ],
   "stats": {
     "totalCitations": 11,
-    "alignedCount": 4,
-    "partialCount": 3,
-    "indirectLowerCount": 0,
+    "alignedCount": 6,
+    "partialCount": 1,
+    "indirectLowerCount": 1,
     "lowerAffirmedCount": 0,
-    "notFoundCount": 3,
-    "unverifiedCount": 1,
+    "notFoundCount": 1,
+    "unverifiedCount": 2,
     "fidelityCounts": {
-      "partial": 3,
-      "not_found": 3,
-      "full": 5
+      "unverified": 5,
+      "full": 4,
+      "partial": 1,
+      "not_found": 1
     },
     "attributionCounts": {
       "unknown": 6,
@@ -88,7 +89,7 @@
       "rocDate": "民國 113 年 09 月 27 日",
       "court": "臺灣臺北地方法院",
       "caseCategory": "民事判決",
-      "primaryStance": "partial",
+      "primaryStance": "indirect_lower",
       "summary": "本案第一審原審判決（一部維持、一部廢棄）。本院維持原審准許撤銷系爭贈與、塗銷李○潔移轉登記及代位李○輝請求李○靜移轉登記部分；僅就原判決主文第三項後段命李○潔「回復登記為李○靜所有」部分，認塗銷後無須再為回復登記而廢棄改判駁回。",
       "relatedIssue": "爭點 3｜撤銷贈與後塗銷、回復登記及代位返還之請求",
       "relatedArgument": "論點三｜塗銷後即回復原狀，無須再為回復登記（四、㈡、5～7、五）",
@@ -117,14 +118,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV%2c112%2c%e9%87%8d%e8%a8%b4%2c1167%2c20240927%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "partial",
-      "attribution": "unknown",
-      "missingClauses": [
-        "上訴人對於中華民國113年9月27日臺灣臺北地方法院112年度重訴字第1167號第一審判決提起上訴",
-        "本院於115年9月8日言詞辯論終結"
-      ],
+      "fidelity": null,
+      "attribution": null,
+      "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "內文段落"
+      "sourceLocation": "",
+      "citationType": "procedural",
+      "factSupport": null
     },
     {
       "id": "TPHV-111-上-316",
@@ -132,7 +132,7 @@
       "rocDate": "民國 112 年 08 月 14 日",
       "court": "臺灣高等法院",
       "caseCategory": "民事判決",
-      "primaryStance": "not_found",
+      "primaryStance": "aligned",
       "summary": "採認該前案確定判決所認定之事實與債權內容，確認唐○雄因李○輝拆除及無權占有○○街 3 樓房屋而取得如附表編號 1、2 所示損害賠償債權（發生於 109 年 5 月至 9 月間）。",
       "relatedIssue": "爭點 2｜無償贈與是否害及既有債權與轉得人惡意",
       "relatedArgument": "論點二｜詐害債權無償贈與之撤銷與惡意轉得人（四、㈡、1～4）",
@@ -161,13 +161,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV%2c111%2c%e4%b8%8a%2c316%2c20230711%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "not_found",
-      "attribution": "unknown",
-      "missingClauses": [
-        "經本院111年度上字第316號判決應給付唐○雄如附表編號1、2所示之內容……尚有系爭債權未受償"
-      ],
-      "omittedText": null,
-      "sourceLocation": ""
+      "fidelity": null,
+      "attribution": null,
+      "missingClauses": [],
+      "omittedText": "被引裁判以代號呈現，姓名未核對",
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     },
     {
       "id": "TPHV-111-家上更一-16",
@@ -175,7 +175,7 @@
       "rocDate": "民國 112 年 03 月 29 日",
       "court": "臺灣高等法院",
       "caseCategory": "家事判決",
-      "primaryStance": "not_found",
+      "primaryStance": "aligned",
       "summary": "採認該前案確定判決並調閱全卷核閱無誤，確認陳○昀等 3 人因李○霆帳戶遭提領而對李○輝、李○靜取得連帶賠償債權 482 萬 2,500 元本息（發生於 105 年 9 月間）。",
       "relatedIssue": "爭點 2｜無償贈與是否害及既有債權與轉得人惡意",
       "relatedArgument": "論點二｜詐害債權無償贈與之撤銷與惡意轉得人（四、㈡、1～4）",
@@ -204,14 +204,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHU%2c111%2c%e5%ae%b6%e4%b8%8a%e6%9b%b4%e4%b8%80%2c16%2c20230118%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "not_found",
-      "attribution": "unknown",
-      "missingClauses": [
-        "及長女即上訴人李○靜、李○輝擅自提領訴外人李○輝之子即被上訴人李○菈、李○緯、陳○昀之被繼承人李○霆帳戶內款項",
-        "經本院111年度家上更一字第16號判決應連帶給付陳○昀等3人如附表編號3所示之內"
-      ],
-      "omittedText": null,
-      "sourceLocation": ""
+      "fidelity": null,
+      "attribution": null,
+      "missingClauses": [],
+      "omittedText": "被引裁判以代號呈現，姓名未核對",
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     },
     {
       "id": "TPDV-106-重訴-643",
@@ -247,11 +246,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV%2c106%2c%e9%87%8d%e8%a8%b4%2c643%2c20181025%2c3",
       "fjudPdfUrl": null,
-      "fidelity": "full",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "內文段落"
+      "sourceLocation": "",
+      "citationType": "record",
+      "factSupport": "unverified"
     },
     {
       "id": "TPSV-107-台上-521",
@@ -277,7 +278,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-110-台上-1323",
@@ -306,14 +309,16 @@
         "仍持續行使該財產之所有權能並負擔義務者"
       ],
       "omittedText": null,
-      "sourceLocation": "四、本院判斷"
+      "sourceLocation": "四、本院判斷",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPDV-107-家繼訴-81",
       "caseNumber": "臺灣臺北地方法院 107 年度家繼訴字第 81 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "家事判決",
-      "primaryStance": "partial",
+      "primaryStance": "unverified",
       "summary": "本院調取原法院 107 年度家繼訴字第 81 號全卷核閱無誤，採信上訴人於該案言詞辯論筆錄中自承系爭房地係李○輝所有而登記在李○靜名下之陳述。",
       "relatedIssue": "爭點 1｜借名登記關係與禁反言原則",
       "relatedArgument": "論點一｜借名登記成立及禁反言原則（四、㈠）",
@@ -335,15 +340,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDU%2c107%2c%e5%ae%b6%e7%b9%bc%e8%a8%b4%2c81%2c20200122%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "partial",
-      "attribution": "unknown",
-      "missingClauses": [
-        "另陳○昀等3人對上訴人提起損害賠償事件",
-        "上訴人於該訴訟程序中自承：○○街有一個房子是李○輝所有而登記在李○靜名下",
-        "租金李○輝也叫被繼承人（指李○霆）去收取等語"
-      ],
+      "fidelity": null,
+      "attribution": null,
+      "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "內文段落"
+      "sourceLocation": "",
+      "citationType": "record",
+      "factSupport": "unverified"
     },
     {
       "id": "TPSV-109-台上-201",
@@ -373,7 +376,9 @@
         "不得於後訴訟程序中任意翻異"
       ],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-113-台上-1624",
@@ -399,7 +404,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "四、按債務人所為之無償行為"
+      "sourceLocation": "四、按債務人所為之無償行為",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-114-台上-2238",
@@ -425,7 +432,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "四、按民法第244條所定債權人之撤銷權"
+      "sourceLocation": "四、按民法第244條所定債權人之撤銷權",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-112-台上-704",
@@ -451,7 +460,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     }
   ]
 }

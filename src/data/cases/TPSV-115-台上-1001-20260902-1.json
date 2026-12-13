@@ -95,11 +95,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV%2c114%2c%e4%b8%8a%2c673%2c20260204%2c1",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "procedural",
+      "factSupport": null
     }
   ]
 }

@@ -114,11 +114,13 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDM%2c113%2c%e5%9c%8b%e5%af%a9%e8%a8%b4%2c1%2c20250513%2c9",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "procedural",
+      "factSupport": null
     },
     {
       "id": "TPSV-113-台上-2373",
@@ -144,7 +146,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-113-台上-4487",
@@ -170,7 +174,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-111-台上-700",
@@ -199,7 +205,9 @@
         "應考慮到倘不突顯兒童利益，兒童利益就會遭到忽視……並依個案類型及情節等有利或不利兒童之具體情況"
       ],
       "omittedText": "原文括號例示：（童權會第14號一般性意見第37段解釋參照）",
-      "sourceLocation": "二、惟查"
+      "sourceLocation": "二、惟查",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-102-台上-170",
@@ -227,7 +235,9 @@
         "在法無明文規定不得上訴之情形，尚不得憑此限制檢察官之上訴，認其上訴不合法"
       ],
       "omittedText": "原文括號例示：（如刑事訴訟法第四百五十五條之一第二項）",
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     }
   ]
 }

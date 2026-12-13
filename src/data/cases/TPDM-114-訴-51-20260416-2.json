@@ -58,12 +58,12 @@
   ],
   "stats": {
     "totalCitations": 8,
-    "alignedCount": 3,
+    "alignedCount": 5,
     "partialCount": 1,
     "indirectLowerCount": 0,
     "lowerAffirmedCount": 0,
     "notFoundCount": 0,
-    "unverifiedCount": 4,
+    "unverifiedCount": 2,
     "fidelityCounts": {
       "unverified": 4,
       "full": 3,
@@ -80,7 +80,7 @@
       "caseNumber": "臺灣臺北地方法院 113 年度國審訴字第 1 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "事實欄引用本院另案對合作保母劉○萱涉凌虐致死等案件之第一審判決結果，作為本案事實背景基礎。",
       "occurrences": [
         {
@@ -95,18 +95,20 @@
       "fjudPdfUrl": null,
       "relatedIssue": "爭點 1｜被告是否對該童負有保證人地位及防免危險之注意義務",
       "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     },
     {
       "id": "TPHM-114-國審上重訴-4",
       "caseNumber": "臺灣高等法院 114 年度國審上重訴字第 4 號",
       "court": "臺灣高等法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "事實欄引用臺灣高等法院駁回劉○萱上訴之第二審判決，說明另案審理進度與事實認定。",
       "occurrences": [
         {
@@ -124,11 +126,13 @@
       "localSlug": "TPHM-114-國審上重訴-4-20260127-6",
       "fjudId": "TPHM,114,國審上重訴,4,20260127,6",
       "rocDate": "民國 115 年 01 月 27 日",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     },
     {
       "id": "TPSM-110-台上-183",
@@ -154,7 +158,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSM-112-台上-1663",
@@ -184,7 +190,9 @@
         "即應就其預見可能性之結果負過失犯罪責"
       ],
       "omittedText": null,
-      "sourceLocation": "（四）對於犯罪結果之發生"
+      "sourceLocation": "（四）對於犯罪結果之發生",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSM-112-台上-5249",
@@ -210,7 +218,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "（二）對於犯罪結果之發生"
+      "sourceLocation": "（二）對於犯罪結果之發生",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSM-40-台上-86",
@@ -236,7 +246,9 @@
       "attribution": "unknown",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSM-76-台上-4986",
@@ -262,7 +274,9 @@
       "attribution": "unknown",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSM-92-台上-128",
@@ -288,7 +302,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     }
   ]
 }

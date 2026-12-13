@@ -57,12 +57,12 @@
   ],
   "stats": {
     "totalCitations": 4,
-    "alignedCount": 0,
+    "alignedCount": 3,
     "partialCount": 0,
     "indirectLowerCount": 0,
     "lowerAffirmedCount": 0,
     "notFoundCount": 0,
-    "unverifiedCount": 4,
+    "unverifiedCount": 1,
     "fidelityCounts": {
       "unverified": 4
     },
@@ -91,18 +91,20 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "unknown",
+      "factSupport": null
     },
     {
       "id": "TPDM-113-國審訴-1",
       "caseNumber": "臺灣臺北地方法院 113 年度國審訴字第 1 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "於本判決附件起訴書背景事實中引述之保母凌虐幼童致死案件第一審有罪判決，說明相關托育處所登記及後續訪視查核脈絡。",
       "relatedIssue": "爭點 1｜行為論罪與罪數關係認定",
       "relatedArgument": "論點一｜行使業務登載不實文書罪及分論併罰（二、㈠～㈡）",
@@ -117,18 +119,20 @@
       ],
       "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDM%2c113%2c%e5%9c%8b%e5%af%a9%e8%a8%b4%2c1%2c20250513%2c9",
       "fjudPdfUrl": null,
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     },
     {
       "id": "TPHM-114-國審上重訴-4",
       "caseNumber": "臺灣高等法院 114 年度國審上重訴字第 4 號",
       "court": "臺灣高等法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "於本判決附件起訴書背景事實中引述之保母凌虐幼童致死案件第二審有罪判決，作為相關居託處所檢核與訪視紀錄背景事實之參照。",
       "relatedIssue": "爭點 1｜行為論罪與罪數關係認定",
       "relatedArgument": "論點一｜行使業務登載不實文書罪及分論併罰（二、㈠～㈡）",
@@ -146,18 +150,20 @@
       "localSlug": "TPHM-114-國審上重訴-4-20260127-6",
       "fjudId": "TPHM,114,國審上重訴,4,20260127,6",
       "rocDate": "民國 115 年 01 月 27 日",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     },
     {
       "id": "TPDM-114-訴-51",
       "caseNumber": "臺灣臺北地方法院 114 年度訴字第 51 號",
       "court": "臺灣臺北地方法院",
       "caseCategory": "刑事判決",
-      "primaryStance": "unverified",
+      "primaryStance": "aligned",
       "summary": "於本判決附件起訴書背景事實及證據清單中引述之社工過失致死有罪判決，並採納被告（Ａ０２）於該刑事案件中所為之證述作為本案證據。",
       "relatedIssue": "爭點 1｜行為論罪與罪數關係認定",
       "relatedArgument": "論點一｜行使業務登載不實文書罪及分論併罰（二、㈠～㈡）",
@@ -165,7 +171,7 @@
         {
           "section": "附件起訴書犯罪事實一、㈠",
           "stance": "aligned",
-          "excerpt": "嗣財○○○○○○○○○○○○○○○○○會（下稱兒○○盟）之社工陳○潔（所涉過失致死罪嫌，經臺灣臺北地方法院以114年度訴字第51號判決有罪）自新北市政府社會局樹鶯社會福利服務中心受理媒介劉○剴（111年2月生，真實姓名年籍詳卷，下稱劉童）之出養案……故由劉○萱與劉童之監護人即外婆嚴○娟簽署家庭托育契約書……",
+          "excerpt": "嗣財○○○○○○○○○○○○○○○○○會（下稱兒○○盟）之社工陳○潔（所涉過失致死罪嫌，經臺灣臺北地方法院以114年度訴字第51號判決有罪）自新北市政府社會局樹○○○○○○○○心受理媒介劉○剴（111年2月生，真實姓名年籍詳卷，下稱劉童）之出養案……故由劉○萱與劉童之監護人即外婆嚴○娟簽署家庭托育契約書……",
           "highlightPage": 4,
           "highlightImage": "/screenshots/TPDM-115-審簡-1959-20261130-1/TPDM-114-訴-51__p04__o1.png"
         },
@@ -182,11 +188,13 @@
       "localSlug": "TPDM-114-訴-51-20260416-2",
       "fjudId": "TPDM,114,訴,51,20260416,2",
       "rocDate": "民國 115 年 04 月 16 日",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "主文／事實及理由",
+      "citationType": "fact",
+      "factSupport": "supported"
     }
   ]
 }

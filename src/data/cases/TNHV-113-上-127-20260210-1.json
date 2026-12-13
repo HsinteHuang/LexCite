@@ -126,11 +126,13 @@
       "relatedIssue": "爭點 3｜上訴人請求確認通行權及拆除地上物有無理由",
       "relatedArgument": "論點三｜維持原審判決並駁回上訴及追加之訴",
       "fjudId": "TNDV,112,訴,585,20240312,2",
-      "fidelity": "unverified",
-      "attribution": "unknown",
+      "fidelity": null,
+      "attribution": null,
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": ""
+      "sourceLocation": "",
+      "citationType": "procedural",
+      "factSupport": null
     },
     {
       "id": "TPSV-107-台上-1445",
@@ -161,10 +163,12 @@
         "揭櫫該條第4項訴訟性質係屬形成之訴",
         "對於何謂鄰地之損害最少之處所及方法",
         "審理法院不受當事人聲明之拘束，得依職權認定之",
-        "非形成之訴，為確認之訴，法院即應受當事人聲明之拘束"
+        "若主張有通行權之人或異議之人請求對特定之處所及方法確認其有無通過之權時"
       ],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-105-台上-187",
@@ -194,7 +198,9 @@
         "鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地"
       ],
       "omittedText": null,
-      "sourceLocation": "內文段落"
+      "sourceLocation": "一、九一四地號等六筆土地",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-95-台上-2653",
@@ -227,7 +233,9 @@
         "鄰地如已有通路且能通行汽車，要不能以該通路與建築法或建築技術之規定不合，而要求通行其鄰地"
       ],
       "omittedText": null,
-      "sourceLocation": "內文段落"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-83-台上-1606",
@@ -255,10 +263,13 @@
       "attribution": "sc_own",
       "missingClauses": [
         "如僅為求與公路有最近之聯絡或便利之通行",
-        "尚不得依該規定主張通行他人土地，其目的既不在解決土地之建築問題"
+        "尚不得依該規定主張通行他人土地，其目的既不在解決土地之建築問題",
+        "應限於必要程度，選擇鄰地損害最少之處所為之"
       ],
       "omittedText": "由並列他案支持",
-      "sourceLocation": "內文段落"
+      "sourceLocation": "八七三、八七四號土地如第一審判決附圖乙案斜線所示部分土地面",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-109-台上-2488",
@@ -286,7 +297,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "四、本院之判斷"
+      "sourceLocation": "四、本院之判斷",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-109-台上-718",
@@ -314,7 +327,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": null,
-      "sourceLocation": "理由"
+      "sourceLocation": "理由",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-111-台上-77",
@@ -342,7 +357,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": "原文括號例示：（例如倘依該規定酌定通行之道路面積大於袋地面積，是否符合利益衡量原則）",
-      "sourceLocation": "四、本院之判斷"
+      "sourceLocation": "三、長度大於20公尺為5公尺",
+      "citationType": "doctrine",
+      "factSupport": null
     },
     {
       "id": "TPSV-110-台上-2771",
@@ -370,7 +387,9 @@
       "attribution": "sc_own",
       "missingClauses": [],
       "omittedText": "原文括號例示：（例如倘依該規定酌定通行之道路面積大於袋地面積，是否符合利益衡量原則）",
-      "sourceLocation": "四、本院之判斷"
+      "sourceLocation": "三、長度大於20公尺為5公尺",
+      "citationType": "doctrine",
+      "factSupport": null
     }
   ]
 }
