@@ -138,10 +138,20 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ## 複核紀錄（由 Claude Code 填寫）
 
+* **複核日期**：2026-12-13
+* **複核版本**：`4898bfa`（agy 修正 commit `49c2533`）
+* **實測環境**：Windows 11、Python 3.12、DuckDB `2.0.1`（隔離虛擬環境，測試資料置於系統暫存目錄，執行後自動刪除）
+
 | 項目 | 複核結果 | 複核 commit | 備註 |
 | :--- | :--- | :--- | :--- |
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
-| 4 | | | |
-| 5 | | | |
+| 1 | ✅ 通過 | `4898bfa` | 實測鎖定版本後 `Dup check = (1, 1)`，符合預期；對照組不鎖版本為 `(2, 4)`（誤報），證實此修正必要。 |
+| 2 | ✅ 通過 | `4898bfa` | 表 4 已含 `source_pkg`、`ingested_at` 與取版規則；實測 `JID_DUP` 取到 `202503`，`judgments_latest` view（`QUALIFY` 寫法）結果正確。 |
+| 3 | ✅ 通過 | `4898bfa` | TIP 第 1 點已區分全文表／衍生表；第七節範例 0～3 皆已鎖定 `extractor_version`。 |
+| 4 | ✅ 通過 | `4898bfa` | TIP 第 4 點與第八節前提 3 已明訂「舊版凍結、僅重算目前版本、記錄於 manifest／log」。 |
+| 5 | ✅ 通過 | `4898bfa` | 實測 3 個分區鍵正常帶出，無衝突。**補充發現**：若檔案內也寫入 `extractor_version` 且與目錄值不同，DuckDB **不報錯、直接以目錄值覆蓋**（檔案 `v1.0.0` → 讀出 `v9.9.9`），屬靜默錯誤，故「只存於分區路徑」的規定是必要的，轉檔程式務必遵守。 |
+
+### 補充事項（非阻擋，供後續實作參考）
+
+* **分區鍵型別**：DuckDB 自動推斷 `pkg_year`、`pkg_month` 為 `BIGINT`、`extractor_version` 為 `VARCHAR`。`ORDER BY pkg_month DESC` 以數值排序結果正確；若日後 `pkg_month` 出現非數字值（例如把 `202501_Update1` 誤當目錄名），型別推斷會改變，請確保目錄名稱只用 `YYYYMM`，`Update` 資訊只存於 `source_pkg` 欄位。
+
+**結論：第 1～5 項全數驗收通過，本工作清單結案。**
