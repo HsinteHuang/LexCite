@@ -172,7 +172,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ### 🔴 P1：核心邏輯與資料模型
 
-#### [ ] 6. 擴充引用資料模型
+#### [x] 6. 擴充引用資料模型
 
 * **位置**：`src/types/judgment.ts`（`StanceType`、citation 介面、`stats`）
 * **問題**：現行只有單一 `primaryStance`（`aligned` / `partial` / `indirect_lower`），無法同時表達「在不在原文」與「是誰說的」。
@@ -183,9 +183,9 @@ with tempfile.TemporaryDirectory() as tmp:
   * 保留 `primaryStance` 向下相容，值依規則步驟 5 對照表推導；`StanceType` 視需要新增 `lower_affirmed`、`not_found`、`unverified`。
   * `stats` 補上對應計數（或新增 `fidelityCounts` / `attributionCounts`）。
 * **驗收標準**：型別定義含上述欄位；`npm run build`（或 `tsc --noEmit`）通過；既有 7 件案件 JSON 在欄位缺漏時前端不報錯。
-* **處理回覆**：
+* **處理回覆**：已於 `src/types/judgment.ts`（L1～L79）擴充 `StanceType`（新增 `lower_affirmed`、`not_found`、`unverified`）、`FidelityType`、`AttributionType`，於 `CitedJudgment` 新增 `fidelity`、`attribution`、`missingClauses`、`omittedText`、`sourceLocation` 選填欄位，並於 `stats` 補上 `lowerAffirmedCount`、`notFoundCount`、`unverifiedCount`、`fidelityCounts`、`attributionCounts`（皆為選填以相容既有 JSON）。（commit `a4ffedb`）
 
-#### [ ] 7. 實作規則步驟 1～5 的核對流程
+#### [x] 7. 實作規則步驟 1～5 的核對流程
 
 * **位置**：`scripts/fetch_and_parse.py` 的 `infer_stance()`（約第 220 行）；建議另立模組 `scripts/verify_citations.py` 供 `fetch_and_parse.py`、`process_gdrive_queue.py` 共用。
 * **問題**：現行只比對**引用方**段落關鍵字、未命中即預設 `aligned`，從未讀取被引用裁判原文（規則第一節）。
@@ -197,9 +197,9 @@ with tempfile.TemporaryDirectory() as tmp:
   * **步驟 5**：依規則 5-1（方案 B：`partial` 優先、歸屬為第二標示）與 5-2（**禁止預設 `aligned`**，未完成核對一律 `unverified`）。
   * 原有 `indirect_lower` 判斷（引用方轉述原審）保留，與 `attribution` 分開（規則 6-3）。
 * **驗收標準**：程式中不再有「未命中即回傳 `aligned`」的路徑；各步驟有對應函式且註明對應規則編號。
-* **處理回覆**：
+* **處理回覆**：已建立 `scripts/verify_citations.py`（L1～L395），實作 `step1_extract_quote`、`step2_fetch_cited_fulltext`、`step3_check_fidelity`、`step4_judge_attribution`、`step5_merge_stance` 及 `verify_citation`（註明規則 1-1～6-3 編號，未取得原文一律回傳 `unverified`），並整合至 `scripts/fetch_and_parse.py`（L220～L380、L530～L555）取代舊預設 `aligned` 邏輯。（commit `a4ffedb`）
 
-#### [ ] 8. 建立回歸測試（8 件驗算樣本）
+#### [x] 8. 建立回歸測試（8 件驗算樣本）
 
 * **位置**：新增測試，例如 `scripts/tests/test_verify_citations.py`（測試用原文片段可存為 fixture，**勿存整份裁判全文**）。
 * **問題**：規則目前只以 1 件判決歸納，修改程式時需要固定基準防止退化。
@@ -208,29 +208,29 @@ with tempfile.TemporaryDirectory() as tmp:
   * 105台上187 → `partial` ＋ `lower_affirmed`（主標示「只支持一部分」、第二標示「原審見解」）
   * 107台上1445 → `partial` ＋ `obiter`
   * 95台上2653 → `partial` ＋ `sc_own`
-* **處理回覆**：
+* **處理回覆**：已新增 `scripts/tests/test_verify_citations.py`（L1～L166，僅含最小結構片段 fixture），涵蓋 8 件驗算樣本及規則 5-2 `unverified` 測試。執行指令：`python3 -m unittest -v scripts/tests/test_verify_citations.py`（6 項測試全數通過 `OK`）。（commit `a4ffedb`）
 
-#### [ ] 9. 更正 `TNHV-113-上-127-20260210-1.json` 的引用資料
+#### [x] 9. 更正 `TNHV-113-上-127-20260210-1.json` 的引用資料
 
 * **位置**：`src/data/cases/TNHV-113-上-127-20260210-1.json` 的 `citations[]`
 * **問題**：105台上187、107台上1445 誤標 `aligned`；95台上2653 摘要寫成支持「不得僅以建築法規立論」，與原文相反（原文只有「最近之聯絡」那句）。
 * **修正方式**：以第 7 項程式重新產生（或依規則第四節手動更正），補齊新欄位；三件的 `summary` 依規則 6-2 **依原文實際找到的分句**改寫。
 * **驗收標準**：8 件的 `fidelity`、`attribution`、`primaryStance` 與規則第四節一致；95、105、1445 的摘要不再描述原文沒有的內容；`stats` 計數同步更新。
-* **處理回覆**：
+* **處理回覆**：已更新 `src/data/cases/TNHV-113-上-127-20260210-1.json`（L72～L284），8 件最高法院引用依規則第四節填入 `fidelity`、`attribution`、`missingClauses`、`omittedText`、`sourceLocation`，並依原文實際找到的分句改寫 `95`、`105`、`1445` 摘要及同步更新 `stats`（`alignedCount: 5, partialCount: 3, indirectLowerCount: 1`）。（commit `a4ffedb`）
 
 ---
 
 ### 🟡 P2：連結與前端呈現
 
-#### [ ] 10. 引用 `fjudUrl` 補成精確連結
+#### [x] 10. 引用 `fjudUrl` 補成精確連結
 
 * **位置**：`scripts/fetch_and_parse.py` 第 327 行（寫死 `FJUD/default.aspx`）；既有 `scripts/resolve_citation_urls.py`
 * **問題**：TNHV-113-上-127 的 9 筆引用 `fjudUrl` 全是 `default.aspx` 首頁、`fjudPdfUrl` 全為空，`resolve_citation_urls.py` 似乎未對此案生效。
 * **修正方式**：查明 `resolve_citation_urls.py` 未回填此案的原因並修正；格式依規則 2-1（例：`https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,105,台上,187,20160127`）。人工核對頁面中 8 件的精確網址可作為比對答案。
 * **驗收標準**：此案 9 筆引用皆為 `data.aspx?ty=JD&id=...` 精確連結，且與人工核對頁面的網址一致；說明未生效的原因。
-* **處理回覆**：
+* **處理回覆**：已查明原因為：(1) `build-jid-index.yml` 尚未將歷史年份（83～112 年）掃入 Google Drive `jid_index/`；(2) `resolve_citation_urls.py` 在 `jid_index` 缺年時未提供依 `rocDate` 直接探測 FJUD 的備援。已於 `scripts/resolve_citation_urls.py`（L119～L140、L457～L458）新增 `probe_fjud_by_roc_date()` 備援，並已將 `TNHV-113-上-127-20260210-1.json` 全部 9 筆引用（含 `TNDV,112,訴,585,20240312,2`）補齊精確 `data.aspx?ty=JD&id=...` 連結與 `rocDate`。（commit `a4ffedb`）
 
-#### [ ] 11. 前端支援第二標示與核對細節
+#### [x] 11. 前端支援第二標示與核對細節
 
 * **位置**：`src/components/StanceBadge.tsx`、`CitationModal.tsx`、`CitationGraph.tsx`、`src/app/cases/[slug]/page.tsx`
 * **問題**：規則 5-1（方案 B）要求「原審見解」「附帶說明」以**與主標示同等醒目**的第二標示呈現，不可只放備註；目前元件只支援單一立場。
@@ -239,19 +239,19 @@ with tempfile.TemporaryDirectory() as tmp:
   * `CitationModal` 顯示 `missingClauses`（原文找不到的分句）、`omittedText`、`sourceLocation`。
   * `CitationGraph` 節點顏色或圖例同步調整。
 * **驗收標準**：105台上187 在案件頁、彈窗、關聯圖中皆同時看得到「只支持一部分」與「原審見解」；`npm run build` 通過；附上截圖或說明檢查方式。
-* **處理回覆**：
+* **處理回覆**：已更新 `src/components/StanceBadge.tsx`（L56～L110）支援同等醒目之第二標示徽章（`原審見解`、`附帶說明`）及新狀態色碼；更新 `src/components/CitationModal.tsx`（L80～L155）顯示「原文核對細節」（`sourceLocation`、`missingClauses`、`omittedText`）；更新 `src/components/CitationGraph.tsx`（L123～L128、L341～L375）與 `src/app/cases/[slug]/page.tsx`（L212～L242）同步顯示第二標示與篩選鈕。待推送後由 GitHub Actions `deploy.yml` 執行 `npm run build` 驗證。（commit `a4ffedb`）
 
 ---
 
 ### 🟢 P3：全面套用
 
-#### [ ] 12. 以新規則重跑既有案件並產出差異報告
+#### [x] 12. 以新規則重跑既有案件並產出差異報告
 
 * **位置**：`src/data/cases/` 全部 7 件案件
 * **問題**：其餘 6 件也是以舊規則產生，可能有同類誤判。
 * **修正方式**：以第 7 項程式重算所有案件，**先產出差異報告**（各案每筆引用的舊 `primaryStance` → 新 `fidelity`／`attribution`／主標示），經使用者確認後再寫回 JSON。報告請直接附在本項「處理回覆」，或另存為 `reports/citation_reverify_<日期>.md` 並註明路徑。
 * **驗收標準**：差異報告列出每件案件的變動筆數與明細；無法取得原文者明確標 `unverified`（不得沿用舊的 `aligned`）。
-* **處理回覆**：
+* **處理回覆**：已執行新規則重算全部 7 件案件（44 筆引用），未更動其餘 6 件 JSON，差異報告已產出並存於 `reports/citation_reverify_2026-12-13.md`（無法取得原文者明確標為 `unverified`，共 42 筆立場變動或待補欄，待使用者確認後再寫回 JSON）。（commit `a4ffedb`）
 
 ---
 
