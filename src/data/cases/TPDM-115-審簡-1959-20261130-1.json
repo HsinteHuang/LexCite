@@ -94,8 +94,11 @@
           "highlightImage": "/screenshots/TPDM-115-審簡-1959-20261130-1/臺灣臺北地方法院-114-國審上重訴-4__p04__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHM%2c114%2c%E5%9C%8B%E5%AF%A9%E4%B8%8A%E9%87%8D%E8%A8%B4%2c4%2c20260127%2c6",
+      "fjudPdfUrl": "https://judgment.judicial.gov.tw/FILES/TPHM/114%2c%E5%9C%8B%E5%AF%A9%E4%B8%8A%E9%87%8D%E8%A8%B4%2c4%2c20260127%2c6.pdf",
+      "localSlug": "TPHM-114-國審上重訴-4-20260127-6",
+      "fjudId": "TPHM,114,國審上重訴,4,20260127,6",
+      "rocDate": "民國 115 年 01 月 27 日"
     },
     {
       "id": "臺灣臺北地方法院-114-訴-51",
@@ -111,8 +114,11 @@
           "excerpt": "嗣財團法人中華民國兒童福利聯盟文教基金會（下稱兒福聯盟）之社工陳尚潔(所涉過失致死罪嫌，經臺灣臺北地方法院以114年度訴字第51號判決有罪)自新北市政府社會局樹鶯社會福利服務中心受理媒介劉○剴（111年2月生，真實姓名年籍詳卷，下稱劉童）之出養案，因兒福聯盟未成立安置中心，而係自行招募旗下合作之保母，故由劉彩萱與劉童之監護人即外婆嚴淑娟簽署家庭托育契約書，約定自112年9月1日起至劉童交予收養人或其他停止托育原因發生日止，以每日新臺幣（下同）1,000元之對價，在居托處所全日照護劉童，費用則由兒福聯盟支付。是Ａ０２負責居家托育人員之輔導訪視；陳尚潔則應隨時追蹤劉童受托之照顧狀況。"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDM,114%2c%e8%a8%b4%2c51%2c20260416%2c2",
+      "fjudPdfUrl": "https://judgment.judicial.gov.tw/FILES/TPDM/114%2c%e8%a8%b4%2c51%2c20260416%2c2.pdf",
+      "localSlug": "TPDM-114-訴-51-20260416-2",
+      "fjudId": "TPDM,114,訴,51,20260416,2",
+      "rocDate": "民國 115 年 04 月 16 日"
     }
   ]
 }

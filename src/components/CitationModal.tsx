@@ -1,7 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ExternalLink, FileText, X, BookOpen, Image as ImageIcon, ZoomIn } from "lucide-react";
+import Link from "next/link";
+import {
+  ExternalLink,
+  FileText,
+  X,
+  BookOpen,
+  Image as ImageIcon,
+  ZoomIn,
+  Copy,
+  Check,
+  GitFork,
+} from "lucide-react";
 import type { CitedJudgment } from "@/types/judgment";
 import { StanceBadge } from "./StanceBadge";
 
@@ -17,14 +28,21 @@ function withBasePath(src: string): string {
   return `${BASE_PATH}${src.startsWith("/") ? src : `/${src}`}`;
 }
 
+function isDirectFjudJudgmentUrl(url?: string): boolean {
+  if (!url) return false;
+  return /\/FJUD\/data\.aspx\?/i.test(url) && /[?&]id=/i.test(url);
+}
+
 export function CitationModal({ citation, onClose }: CitationModalProps) {
   const [zoomedImg, setZoomedImg] = useState<{
     src: string;
     title: string;
     page?: number;
   } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    setCopied(false);
     if (!citation) {
       setZoomedImg(null);
       return;
@@ -187,17 +205,58 @@ export function CitationModal({ citation, onClose }: CitationModalProps) {
         {/* Footer: Judicial Yuan Online & PDF links */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
           <span className="text-xs text-slate-500">
-            來源：司法院裁判書查詢系統
+            {isDirectFjudJudgmentUrl(citation.fjudUrl)
+              ? "來源：司法院裁判書查詢系統（已定位直連）"
+              : "尚無精準裁判書 ID，可複製案號至司法院查詢"}
           </span>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {citation.localSlug && (
+              <Link
+                href={`/cases/${citation.localSlug}`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
+              >
+                <GitFork className="h-4 w-4" />
+                檢視本站圖譜
+              </Link>
+            )}
+            {!isDirectFjudJudgmentUrl(citation.fjudUrl) && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(citation.caseNumber);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  } catch {
+                    // ignore clipboard failure
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-100 transition-colors"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-600" />
+                    已複製案號
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    複製案號
+                  </>
+                )}
+              </button>
+            )}
             <a
-              href={citation.fjudUrl}
+              href={citation.fjudUrl || "https://judgment.judicial.gov.tw/FJUD/default.aspx"}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-100 transition-colors"
             >
               <ExternalLink className="h-4 w-4" />
-              司法院線上閱讀
+              {isDirectFjudJudgmentUrl(citation.fjudUrl)
+                ? "司法院線上閱讀"
+                : "前往司法院系統查詢"}
             </a>
             {citation.fjudPdfUrl && (
               <a

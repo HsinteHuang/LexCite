@@ -8,6 +8,6 @@ WORKDIR /app
 COPY scripts/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY scripts/opendata_sync.py scripts/process_gdrive_queue.py scripts/fetch_and_parse.py scripts/highlight_pdf.py scripts/cloudrun_queue.py ./
+COPY scripts/opendata_sync.py scripts/process_gdrive_queue.py scripts/fetch_and_parse.py scripts/highlight_pdf.py scripts/cloudrun_queue.py scripts/build_jid_index.py scripts/resolve_citation_urls.py ./
 
 CMD ["python3", "opendata_sync.py"]

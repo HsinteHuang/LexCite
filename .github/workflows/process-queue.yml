@@ -76,6 +76,7 @@ jobs:
           JUDICIAL_API_USER: ${{ secrets.JUDICIAL_API_USER }}
           JUDICIAL_API_PASSWORD: ${{ secrets.JUDICIAL_API_PASSWORD }}
           MANUAL_JID: ${{ github.event.inputs.jid }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/process_gdrive_queue.py "$MANUAL_JID"
 

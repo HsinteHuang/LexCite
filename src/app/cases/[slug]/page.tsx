@@ -11,17 +11,65 @@ export function generateStaticParams() {
   }));
 }
 
+function extractCaseCoreKey(text: string): string | null {
+  const m = text.match(/(\d{2,3})\s*年度?\s*([\u4e00-\u9fff]{1,8})字第\s*(\d+)\s*號/);
+  if (!m) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+function isDirectFjudUrl(url?: string): boolean {
+  return Boolean(url && /\/FJUD\/data\.aspx\?/i.test(url) && /[?&]id=/i.test(url));
+}
+
 export default async function CaseDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const judgment = getCaseBySlug(slug);
+  const rawJudgment = getCaseBySlug(slug);
 
-  if (!judgment) {
+  if (!rawJudgment) {
     notFound();
   }
+
+  const allCases = getAllCases();
+  const byFjudId = new Map(allCases.map((c) => [c.fjudId, c]));
+  const byCourtCore = new Map<string, (typeof allCases)[number]>();
+  const byUniqueCore = new Map<string, (typeof allCases)[number] | null>();
+  for (const c of allCases) {
+    const core = extractCaseCoreKey(c.caseNumber);
+    if (!core) continue;
+    byCourtCore.set(`${c.court}|${core}`, c);
+    if (!byUniqueCore.has(core)) {
+      byUniqueCore.set(core, c);
+    } else {
+      byUniqueCore.set(core, null);
+    }
+  }
+
+  const judgment = {
+    ...rawJudgment,
+    citations: rawJudgment.citations.map((cit) => {
+      const core = extractCaseCoreKey(cit.caseNumber);
+      const matched =
+        (cit.fjudId ? byFjudId.get(cit.fjudId) : undefined) ||
+        (core ? byCourtCore.get(`${cit.court}|${core}`) : undefined) ||
+        (core ? byUniqueCore.get(core) ?? undefined : undefined);
+
+      if (!matched || matched.slug === rawJudgment.slug) {
+        return cit;
+      }
+      return {
+        ...cit,
+        localSlug: cit.localSlug || matched.slug,
+        fjudId: cit.fjudId || matched.fjudId,
+        rocDate: cit.rocDate || matched.rocDate,
+        fjudUrl: isDirectFjudUrl(cit.fjudUrl) ? cit.fjudUrl : matched.fjudUrl,
+        fjudPdfUrl: cit.fjudPdfUrl || matched.fjudPdfUrl,
+      };
+    }),
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">

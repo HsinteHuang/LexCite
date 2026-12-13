@@ -1,0 +1,115 @@
+name: Build JID Index & Resolve Citation URLs
+
+on:
+  workflow_dispatch:
+    inputs:
+      rebuild_index:
+        description: "Force full rebuild of all archives (false = incremental only)"
+        required: false
+        default: false
+        type: boolean
+      resolve_cases:
+        description: "Update src/data/cases/*.json with resolved direct FJUD URLs & dates"
+        required: false
+        default: true
+        type: boolean
+      index_storage:
+        description: "Index storage target (auto = Google Drive jid_index/, fallback GitHub Release)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - gdrive
+          - github-release
+      max_archives:
+        description: "Optional max archives to scan in this run (0 = all pending)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build-and-resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lsar & Google Drive API client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unar
+          pip install google-api-python-client google-auth
+
+      - name: Build incremental per-year JID index from Google Drive archives
+        env:
+          GDRIVE_OAUTH_JSON: ${{ secrets.GDRIVE_OAUTH_JSON }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+          REBUILD_INDEX: ${{ github.event.inputs.rebuild_index }}
+          INDEX_STORAGE: ${{ github.event.inputs.index_storage }}
+          MAX_ARCHIVES: ${{ github.event.inputs.max_archives }}
+        run: |
+          if [ -z "$GDRIVE_FOLDER_ID" ]; then
+            echo "Missing GDRIVE_FOLDER_ID secret."
+            exit 1
+          fi
+          if [ -z "$GDRIVE_OAUTH_JSON" ] && [ -z "$GDRIVE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Missing GDRIVE_OAUTH_JSON or GDRIVE_SERVICE_ACCOUNT_JSON secret."
+            exit 1
+          fi
+          EXTRA_ARGS=""
+          if [ "$REBUILD_INDEX" = "true" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --rebuild"
+          fi
+          if [ -n "$MAX_ARCHIVES" ] && [ "$MAX_ARCHIVES" != "0" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --max-archives $MAX_ARCHIVES"
+          fi
+          python3 scripts/build_jid_index.py --storage "${INDEX_STORAGE:-auto}" $EXTRA_ARGS
+
+      - name: Resolve cited judgment direct URLs & dates in src/data/cases/*.json
+        if: github.event.inputs.resolve_cases != 'false'
+        env:
+          GDRIVE_OAUTH_JSON: ${{ secrets.GDRIVE_OAUTH_JSON }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/resolve_citation_urls.py
+
+      - name: Commit and push updated case JSON files
+        if: github.event.inputs.resolve_cases != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/data/cases
+          if git diff --cached --quiet; then
+            echo "No citation URL updates to commit."
+          else
+            git commit -m "chore(citations): resolve direct Judicial Yuan URLs and dates from JID index"
+            git push
+            gh workflow run deploy.yml --repo "${{ github.repository }}"
+          fi
+
+      - name: Prune old workflow runs (keep latest 5 completed)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="build-jid-index.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
+          for id in $IDS; do
+            echo "Deleting old workflow run $id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done

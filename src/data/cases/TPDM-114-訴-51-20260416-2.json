@@ -100,10 +100,13 @@
           "highlightImage": "/screenshots/TPDM-114-訴-51-20260416-2/TPHM-114-國審上重訴-4__p02__o1.png"
         }
       ],
-      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/default.aspx",
-      "fjudPdfUrl": null,
+      "fjudUrl": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHM%2c114%2c%E5%9C%8B%E5%AF%A9%E4%B8%8A%E9%87%8D%E8%A8%B4%2c4%2c20260127%2c6",
+      "fjudPdfUrl": "https://judgment.judicial.gov.tw/FILES/TPHM/114%2c%E5%9C%8B%E5%AF%A9%E4%B8%8A%E9%87%8D%E8%A8%B4%2c4%2c20260127%2c6.pdf",
       "relatedIssue": "爭點 1｜被告是否對劉童負有保證人地位及防免危險之注意義務",
-      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）"
+      "relatedArgument": "論點一｜過失不純正不作為犯之保證人地位與因果關係（事實背景前提）",
+      "localSlug": "TPHM-114-國審上重訴-4-20260127-6",
+      "fjudId": "TPHM,114,國審上重訴,4,20260127,6",
+      "rocDate": "民國 115 年 01 月 27 日"
     },
     {
       "id": "TPSM-110-台上-183",

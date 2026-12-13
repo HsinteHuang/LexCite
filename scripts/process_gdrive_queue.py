@@ -147,6 +147,27 @@ def main():
     creds = get_gdrive_credentials()
     drive_service = build("drive", "v3", credentials=creds, cache_discovery=False)
 
+    index_store = None
+    try:
+        from resolve_citation_urls import YearIndexStore, resolve_case_file
+
+        index_store = YearIndexStore(
+            folder_id=folder_id,
+            repo=os.environ.get("GITHUB_REPOSITORY", ""),
+            drive_service=drive_service,
+        )
+    except Exception as exc:
+        print(f"[INFO] Citation URL auto-resolver disabled: {exc}")
+
+    def _try_resolve(case_path: pathlib.Path) -> None:
+        if not index_store:
+            return
+        try:
+            res, tot = resolve_case_file(case_path, index_store)
+            print(f"Resolved citation URLs for {case_path.name}: {res}/{tot}")
+        except Exception as exc:
+            print(f"[WARN] Citation URL resolution failed for {case_path.name}: {exc}")
+
     with tempfile.TemporaryDirectory() as cache_dir_raw:
         cache_dir = pathlib.Path(cache_dir_raw)
         for item in items:
@@ -175,7 +196,8 @@ def main():
                         print(f"No {yyyymm} archive found in Google Drive yet.")
 
                 if doc_json is not None:
-                    process_judgment_dict(doc_json, fallback_jid=jid)
+                    out_path = process_judgment_dict(doc_json, fallback_jid=jid)
+                    _try_resolve(out_path)
                     update_gas_status(gas_url, admin_key, jid, "mark_graphed")
                 elif (
                     (os.environ.get("JUDICIAL_API_USER") or os.environ.get("OPENDATA_USER"))
@@ -188,7 +210,8 @@ def main():
                     ).hour
                     if 0 <= cst_hour < 6:
                         print(f"Falling back to Judicial Yuan /JDoc API for {jid} (CST {cst_hour:02d}:xx)...")
-                        process_jid(jid)
+                        out_path = process_jid(jid)
+                        _try_resolve(out_path)
                         update_gas_status(gas_url, admin_key, jid, "mark_graphed")
                     else:
                         note = f"待 {yyyymm} 月份資料庫收錄（或凌晨開放時段擷取）" if yyyymm else "待凌晨開放時段擷取"

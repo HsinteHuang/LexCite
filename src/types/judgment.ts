@@ -10,6 +10,8 @@ export interface CitationOccurrence {
 
 export interface CitedJudgment {
   id: string; // e.g., "TPSM,112,台上,1663" or unique slug if exact FJUD id is unknown
+  fjudId?: string; // resolved 6-part FJUD id, e.g., "TPSM,112,台上,1663,20231109,1"
+  localSlug?: string; // slug of the cited judgment if it also exists in LexCite
   caseNumber: string; // e.g., "最高法院 112 年度台上字第 1663 號"
   rocDate?: string; // e.g., "民國 113 年 03 月 12 日"
   court: string;

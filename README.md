@@ -98,7 +98,7 @@
 3. **GAS 自動化部署**（`.github/workflows/deploy-gas.yml`）：
    * 當 `gas/**` 有異動推上 `main` 時，透過 `@google/clasp` 自動 `push` 並原地更新同一個 Web App 部署（維持固定網址）。需設定 Secrets：`CLASP_RC_JSON`、`GAS_SCRIPT_ID`、`GAS_DEPLOYMENT_ID`。
 4. **Actions 執行紀錄自動清理**：
-   * 全專案 5 條 workflows（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`、`gdrive-inventory.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
+   * 全專案 6 條 workflows（`deploy.yml`、`deploy-gas.yml`、`process-queue.yml`、`sync-opendata-gdrive.yml`、`gdrive-inventory.yml`、`build-jid-index.yml`）皆已設定 `actions: write` 權限，於每次執行結束後自動刪除較舊紀錄，**僅保留最近 5 筆已完成紀錄**。
 
 ---
 
@@ -234,6 +234,7 @@ npm run build  # 產出靜態檔案至 ./out
 | `.github/workflows/process-queue.yml` | 每 2 小時自動執行（或手動指定 `jid`），執行 `scripts/process_gdrive_queue.py` 解析待處理案件並提交更新。 |
 | `.github/workflows/sync-opendata-gdrive.yml` | 手動或台灣自架 Runner 備用的 OpenData 月包同步至 Google Drive 工作流程（無排程）。 |
 | `.github/workflows/gdrive-inventory.yml` | 手動觸發之唯讀 Google Drive 容量盤點工作流程，執行 `scripts/gdrive_inventory.py` 產出年份分布與 BigQuery 費用推估報表。 |
+| `.github/workflows/build-jid-index.yml` | 手動觸發之增量年度 JID 索引建置與引用連結回填工作流程，掃描 `.rar` 檔名建立輕量索引並自動更新 `src/data/cases/*.json` 精準直連網址。 |
 
 ### 3. 前端頁面與元件（`src/`）
 
@@ -283,6 +284,8 @@ npm run build  # 產出靜態檔案至 ./out
 | `scripts/cloudrun_queue.py` | GCP Cloud Run（`asia-east1`）夜間排程進入點，檢查 GAS 佇列、淺層 clone 儲存庫、執行 `process_gdrive_queue.main()` 並推回產出檔案至 `main`。 |
 | `scripts/gdrive_queue.py` | 本機命令列工具，用於直接讀取或手動更新 Google Drive 中的 `pending_queue.json`（`list`、`mark-done`、`mark-failed`）。 |
 | `scripts/gdrive_inventory.py` | 唯讀 Google Drive 容量盤點腳本，統計壓縮月包總數、年份容量與缺漏月份，並推估 BigQuery 儲存月費。 |
+| `scripts/build_jid_index.py` | 增量年度 JID 索引建置腳本，以 `lsar` 讀取 `.rar` 內部檔名（不解壓）產出按民國年分檔之 `<year>.txt.gz`，支援 Google Drive `jid_index/` 與 GitHub Release 自動備援。 |
+| `scripts/resolve_citation_urls.py` | 引用判決連結解析器，依站內案件與輕量年度 JID 索引自動回填各引用判決之精準 `fjudId`、`fjudUrl`（`data.aspx?ty=JD&id=...`）、`rocDate` 與 `localSlug`。 |
 | `scripts/requirements.txt` | Python 腳本相依套件清單（`google-api-python-client`、`google-auth`、`pymupdf`、`pillow`）。 |
 | `scripts/run_opendata_sync.bat` | Windows 工作排程器用批次檔，設定 UTF-8 編碼後執行 `opendata_sync.py` 並將輸出寫入 `scripts/sync.log`。 |
 
