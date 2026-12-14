@@ -142,9 +142,23 @@ class TestDailySync(unittest.TestCase):
             code, log = self._run([{"date": "2026-12-8", "list": []}] if night else [{"date": "2026-12-8", "list": [A]}],
                                   jdoc=flaky, start=datetime(2026, 12, 15 + night, 0, 30, tzinfo=CST))
             self.assertEqual(code, EXIT_INCOMPLETE)
-        self.assertEqual(log["status"], "failed_jids")
+        self.assertEqual(log["status"], "high_error_rate")
+        self.assertEqual(log["errors"], {"exception: TimeoutError": 1})
         self.assertEqual(log["failed_jids"], [A])
         self.assertEqual(json.loads((self.root / "sync/pending/pending.json").read_text()), [])
+
+    def test_scattered_api_errors_do_not_alert(self):
+        jids = [f"TPDV,115,訴,{n},20261201,1" for n in range(1, 21)]
+        bad = jids[3]
+
+        def jdoc(_t, jid):
+            return {"error": "並未將物件參考設定為物件的執行個體。"} if jid == bad else jdoc_ok(jid)
+
+        code, log = self._run([{"date": "2026-12-8", "list": jids}], jdoc=jdoc)
+        self.assertEqual((code, log["status"]), (EXIT_OK, "ok_with_errors"))  # 1/20 = 5% <= 10%
+        self.assertEqual(log["errors"], {"api: 並未將物件參考設定為物件的執行個體。": 1})
+        pending = json.loads((self.root / "sync/pending/pending.json").read_text(encoding="utf-8"))
+        self.assertEqual([(p["jid"], p["attempts"]) for p in pending], [(bad, 1)])
 
     def test_failures_exit_non_zero_and_are_logged(self):
         code, log = run_sync(self.store, auth_fn=lambda: (_ for _ in ()).throw(RuntimeError("驗證失敗")),

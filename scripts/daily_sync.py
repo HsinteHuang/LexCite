@@ -17,9 +17,9 @@ Runs nightly as a Cloud Run Job (asia-east1), triggered by Cloud Scheduler:
   5. Adds new JIDs to / removes deleted JIDs from Drive jid_index/<roc_year>.txt.gz
 
 Exit codes (item 18: Cloud Monitoring alerts on any non-zero exit):
-  0 all JIDs done   1 Auth/JList failed   2 JList returned no JIDs
-  3 JIDs left for the next night (deadline reached or JDoc errors), or JIDs dropped
-    after failing on 3 nights (listed in sync_log, JIDs only)
+  0 done (scattered JDoc errors are retried next night and logged, not alerted)
+  1 Auth/JList failed   2 JList returned no JIDs
+  3 work left unattempted (05:50 deadline or --limit), or JDoc error rate above 10%
 
 Logs contain counts only, never judgment text.
 """
@@ -51,6 +51,10 @@ from process_deletions import (
 JLIST_URL = "https://data.judicial.gov.tw/jdg/api/JList"
 SYNC_FOLDER = "sync"
 MAX_ATTEMPTS = 3  # a JID that fails JDoc on 3 nights is logged as failed and dropped
+# Scattered JDoc errors are normal: the API returns a .NET NullReferenceException message for
+# some judgments (seen 2026-12-15: ~2% of a 60-JID sample, mostly ILDM). They are retried and
+# logged, but only an error rate above this share makes the run fail (alert).
+MAX_ERROR_RATE = 0.10
 
 EXIT_OK, EXIT_API_FAILED, EXIT_EMPTY_LIST, EXIT_INCOMPLETE = 0, 1, 2, 3
 
@@ -310,15 +314,19 @@ def run_sync(
     records: dict[str, list[dict]] = {}
     tombstones: list[dict] = []
     retry: list[dict] = []
+    untouched = 0
     failed: list[str] = []
+    errors: dict[str, int] = {}
     items = list(queue.values())
     if limit > 0:  # trial runs: the rest goes to pending untouched
         retry.extend(items[limit:])
+        untouched += len(items) - limit
         items = items[:limit]
     done = 0
     for i, item in enumerate(items):
         if now_fn() >= deadline:
             retry.extend(items[i:])  # not attempted tonight: attempts unchanged
+            untouched += len(items) - i
             log["stopped_at_deadline"] = True
             break
         if done and throttle_seconds > 0:
@@ -331,11 +339,14 @@ def run_sync(
             if removed:
                 tombstones.append({"jid": jid, "source": "jdoc", "detected_at": now_fn().isoformat()})
             elif not isinstance(resp, dict) or resp.get("error") or not resp.get("JFULLX"):
-                raise RuntimeError("unexpected JDoc response")
+                msg = str(resp.get("error") or "no JFULLX") if isinstance(resp, dict) else type(resp).__name__
+                raise RuntimeError(f"api: {msg[:60]}")
             else:
                 records.setdefault(item["change_date"], []).append(to_record(jid, item["change_date"], resp, now_fn().isoformat()))
-        except Exception:  # noqa: BLE001 - retried next night
-            item = {**item, "attempts": item["attempts"] + 1}
+        except Exception as exc:  # noqa: BLE001 - retried next night
+            reason = str(exc) if str(exc).startswith("api: ") else f"exception: {type(exc).__name__}"
+            errors[reason] = errors.get(reason, 0) + 1
+            item = {**item, "attempts": item["attempts"] + 1, "last_error": reason}
             (failed.append(jid) if item["attempts"] >= MAX_ATTEMPTS else retry.append(item))
 
     # 4. Write results (write-once files), then the pending list.
@@ -360,15 +371,19 @@ def run_sync(
         attempted=done,
         succeeded=sum(len(r) for r in records.values()),
         removed=len(tombstones),
+        errors=errors,
         failed_permanently=len(failed),
         failed_jids=failed,  # JIDs only, no content
         pending_out=len(retry),
     )
-    if retry or failed:
-        return finish(EXIT_INCOMPLETE, "incomplete" if retry else "failed_jids")
+    error_count = sum(errors.values())
+    if untouched:
+        return finish(EXIT_INCOMPLETE, "incomplete")
+    if done and error_count / done > MAX_ERROR_RATE:
+        return finish(EXIT_INCOMPLETE, "high_error_rate")
     if jlist_empty:
         return finish(EXIT_EMPTY_LIST, "jlist_empty")
-    return finish(EXIT_OK, "ok")
+    return finish(EXIT_OK, "ok_with_errors" if (error_count or failed) else "ok")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -392,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("Missing GDRIVE_FOLDER_ID.")
         store = DriveStore(folder_id)
     code, log = run_sync(store, stop_at=args.stop_at, throttle_seconds=args.throttle, force=args.force, update_index=not args.no_index, limit=args.limit)
-    summary = {k: log.get(k) for k in ("run_id", "status", "jlist", "pending_in", "queued", "attempted", "succeeded", "removed", "failed_permanently", "pending_out")}
+    summary = {k: log.get(k) for k in ("run_id", "status", "jlist", "pending_in", "queued", "attempted", "succeeded", "removed", "errors", "failed_permanently", "pending_out")}
     print("SYNC_SUMMARY " + json.dumps(summary, ensure_ascii=False))
     return code
 

@@ -816,3 +816,10 @@ with tempfile.TemporaryDirectory() as tmp:
 * `Dockerfile` 加入 `nightly.py`；`deploy-cloudrun.yml` 回到更新 3 個 Job；`check-jdoc-public.yml` 手動觸發改以 `--args` 只跑站內檢查。
 * `GCP_AUTO.md` 第七節改寫為修改 `lexcite-jdoc-check`（`--args=-B,nightly.py`、加 Drive 憑證、逾時 6 小時），不再建立 `lexcite-daily-sync` 與新排程；告警政策只監看 `lexcite-jdoc-check`。`Daily_Sync_Design.md` 同步更新。
 
+
+### 首次試跑結果與調整（2026-12-15 00:03，`lexcite-jdoc-check-b6njl`，`--limit 20`）
+
+* 站內公開檢查：`total=41 public=36 removed=0 error=0 unchecked=5`（3 筆 1996 年前、2 筆家事），正常。
+* 每日同步：JList 回傳 `2026-12-08` 共 **4,612** 筆；試跑 20 筆成功 14、失敗 6，Drive `sync/daily`／`pending`／`sync_log` 三類檔案皆已寫入。結束代碼 3（`--limit` 留下工作，屬預期），GCP 將該次執行記為失敗。
+* 失敗 6 筆皆為宜蘭地院（`ILDM` 刑移調、毒聲），JDoc 回 `{"error":"並未將物件參考設定為物件的執行個體。"}`（API 端 .NET 例外，非「查無資料」，不可視為撤除）。隨機抽 60 筆：59 成功、1 筆同類錯誤（`ILDM` 附民移調），約 2%。
+* 調整 `daily_sync.py`：零星 JDoc 錯誤照常隔晚重試、連續 3 晚失敗才放棄，`sync_log` 依錯誤類型統計（`errors`），**不觸發告警**；只有未處理完（05:50 截止或 `--limit`）或錯誤率超過 10% 才以代碼 3 結束。新增測試 `test_scattered_api_errors_do_not_alert`；全部 79 項通過。
