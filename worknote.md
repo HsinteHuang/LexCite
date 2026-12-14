@@ -441,8 +441,13 @@ with tempfile.TemporaryDirectory() as tmp:
 #### [ ] 18. 同步監控與通知
 
 * **依據**：`Daily_Sync_Design.md` 第六節
-* **修正方式**：`sync_log` 紀錄；Auth／JList 失敗、05:50 未完成、連續 2 晚未成功時發通知（Email 或 GitHub Issue，方式請先與使用者確認）；月包發布後比對 JList 累計數與月包數量。
-* **驗收標準**：以模擬失敗觸發一次通知並附截圖或連結。
+* **通知方式（2026-12-14 決定，使用者交由 Claude Code 決定）：Cloud Monitoring 告警寄 Email 至使用者 Google 帳號**。理由：GCP 內建、不需另存 SMTP 帳密或 GitHub Token；判決相關內容不會出現在公開的 GitHub Issue。
+* **修正方式**：
+  * Cloud Run Job 遇下列情況以**非 0 結束代碼**結束：Auth／JList 失敗、`JList` 回傳空清單、05:50 仍有未完成 JID。`sync_log` 照常寫入 Drive。
+  * 設定 Cloud Monitoring 告警政策：Job 執行失敗即通知；另設「連續 2 晚無成功執行」的告警。通知管道為使用者的 Email。
+  * 告警內容只含 Job 名稱、執行 ID、失敗原因分類，**不含 JID 以外的裁判內容**。
+  * 月包發布後比對 JList 累計數與月包數量（可先以本機 `build_parquet.py --verify` 報告，差異過大時人工檢視）。
+* **驗收標準**：以模擬失敗（例如錯誤帳密）觸發一次告警，回報收到的 Email 截圖與告警政策設定。
 * **處理回覆**：
 
 ---
