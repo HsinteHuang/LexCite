@@ -258,6 +258,8 @@ def run_sync(
     force: bool = False,
     update_index: bool = True,
     limit: int = 0,
+    checkpoint_every: int = 500,
+    checkpoint_minutes: float = 20.0,
 ) -> tuple[int, dict]:
     started = now_fn()
     if not force and not (0 <= started.hour < 6):
@@ -324,7 +326,44 @@ def run_sync(
         untouched += len(rest)
         items = items[:limit]
     done = 0
+    parts = 0
+    totals = {"succeeded": 0, "removed": 0, "added": set(), "gone": set()}
+    last_flush = now_fn()
+
+    def flush(left: list[dict]) -> None:
+        """
+        Write what has been fetched so far as write-once part files and save the pending list
+        (retries + items not yet tried), so a crash or kill later in the night loses at most
+        one checkpoint's work. Frees the memory held by the records.
+        """
+        nonlocal parts, last_flush
+        if records or tombstones:
+            parts += 1
+        for date, recs in sorted(records.items()):
+            buf = io.BytesIO()
+            with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
+                for r in recs:
+                    gz.write((json.dumps(r, ensure_ascii=False) + "\n").encode("utf-8"))
+            store.create(f"{SYNC_FOLDER}/daily", f"jlist-{date.replace('-', '')}-{run_id}-p{parts:02d}.jsonl.gz", buf.getvalue())
+            totals["succeeded"] += len(recs)
+            totals["added"].update(r["JID"] for r in recs)
+        if tombstones:
+            body = "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in tombstones).encode("utf-8")
+            store.create(f"{SYNC_FOLDER}/tombstones", f"{started:%Y%m%d}-{run_id}-p{parts:02d}.jsonl", body)
+            totals["removed"] += len(tombstones)
+            totals["gone"].update(t["jid"] for t in tombstones)
+        records.clear()
+        tombstones.clear()
+        store.put(f"{SYNC_FOLDER}/pending", "pending.json", json.dumps(retry + left, ensure_ascii=False).encode("utf-8"))
+        last_flush = now_fn()
+
     for i, item in enumerate(items):
+        fetched = sum(len(r) for r in records.values()) + len(tombstones)
+        if i and (
+            (checkpoint_every and fetched >= checkpoint_every)
+            or now_fn() - last_flush >= timedelta(minutes=checkpoint_minutes)
+        ):
+            flush(items[i:])
         if now_fn() >= deadline:
             retry.extend(items[i:])  # not attempted tonight: attempts unchanged
             untouched += len(items) - i
@@ -350,28 +389,19 @@ def run_sync(
             item = {**item, "attempts": item["attempts"] + 1, "last_error": reason}
             (failed.append(jid) if item["attempts"] >= MAX_ATTEMPTS else retry.append(item))
 
-    # 4. Write results (write-once files), then the pending list.
-    for date, recs in sorted(records.items()):
-        buf = io.BytesIO()
-        with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
-            for r in recs:
-                gz.write((json.dumps(r, ensure_ascii=False) + "\n").encode("utf-8"))
-        store.create(f"{SYNC_FOLDER}/daily", f"jlist-{date.replace('-', '')}-{run_id}.jsonl.gz", buf.getvalue())
-    if tombstones:
-        body = "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in tombstones).encode("utf-8")
-        store.create(f"{SYNC_FOLDER}/tombstones", f"{started:%Y%m%d}-{run_id}.jsonl", body)
-    store.put(f"{SYNC_FOLDER}/pending", "pending.json", json.dumps(retry, ensure_ascii=False).encode("utf-8"))
+    # 4. Write the last part, then the pending list (retries and untouched items only).
+    flush([])
 
     # 5. jid_index
     if update_index:
-        added = {r["JID"] for recs in records.values() for r in recs}
-        log["jid_index_changes"] = update_jid_index(store, added, {t["jid"] for t in tombstones})
+        log["jid_index_changes"] = update_jid_index(store, totals["added"], totals["gone"])
 
     log.update(
         queued=len(queue),
         attempted=done,
-        succeeded=sum(len(r) for r in records.values()),
-        removed=len(tombstones),
+        parts=parts,
+        succeeded=totals["succeeded"],
+        removed=totals["removed"],
         errors=errors,
         failed_permanently=len(failed),
         failed_jids=failed,  # JIDs only, no content

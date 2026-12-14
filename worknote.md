@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 12808，記錄檔 `batch-20261215-0503`。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 18084，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261215-0619`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -883,4 +883,11 @@ with tempfile.TemporaryDirectory() as tmp:
 
 * 第二批（PID 8596，00:36～05:03）達 4.4 小時上限正常結束：完成至 200807，累計 151／369 個月，剩 218 個月（200808～202609）。無錯誤。
 * 05:03 啟動第三批 **PID 12808**（記錄檔 `batch-20261215-0503`），使用含 `0992966`、`dba50a9` 的程式，已從 200808 開始。
+
+#### 首晚排程同步沒有產出（2026-12-15 06:30，Claude Code）
+
+* **現象**：00:30 排程執行後，到 06:20 為止 Drive `LexCite/sync/` 下沒有任何新檔（Drive API 查詢 00:20 之後修改的檔案為零），`pending.json` 仍是 00:04 試跑的版本。本機沒有 gcloud，無法看執行紀錄，**已請使用者提供** `gcloud run jobs executions list --job=lexcite-jdoc-check --region=asia-east1 --limit=3` 與該次執行的錯誤記錄。
+* **推測**：`daily_sync.py` 原本把整晚結果放在記憶體，最後才一次寫出。若最後寫出時出錯（Drive 上傳），或約 4,600 筆全文超過 1Gi 記憶體，整晚成果都會遺失。
+* **修正**：改為每 500 筆或每 20 分鐘寫一個分段檔 `jlist-YYYYMMDD-<run_id>-pNN.jsonl.gz`（撤除清單同理），同時更新 `pending.json`（重試項目＋尚未處理項目）。中途被終止最多損失一段，下一晚會重抓。`build_parquet.py` 的 `ingest_daily()` 依檔名逐檔併入，不需修改。測試 `test_checkpoint_survives_crash`。
+* **另一件事（轉檔）**：06:18 Google 雲端硬碟程式自行卸載再掛載，第三批（PID 12808）因記錄檔寫在 G: 上而中斷，manifest 完好（164／369 月，最後 200908），無殘留暫存檔。06:19 重新啟動 **PID 18084**，記錄檔改放本機暫存區 `batchlogs/batch-20261215-0619`，從 200909 繼續。
 

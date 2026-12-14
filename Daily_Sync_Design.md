@@ -63,7 +63,7 @@ Cloud Run 讀不到本機的 Parquet（`LEXCITE_PARQUET_DIR`），因此每日�
 
 | Drive 路徑（`LexCite/` 下） | 內容 | 寫入規則 |
 | :--- | :--- | :--- |
-| `sync/daily/jlist-YYYYMMDD-<run_id>.jsonl.gz` | 每筆 `JDoc` 成功結果一行。欄位比照月包：`JID`、`JYEAR`、`JCASE`、`JNO`、`JDATE`、`JTITLE`、`JFULL`（＝`JFULLX.JFULLCONTENT`）、`JPDF`（＝`JFULLX.JFULLPDF`）；另加 `JFULLTYPE`、`ATTACHMENTS`（只存網址）、`change_date`（`JList` 的 `date`，轉為 `YYYY-MM-DD`）、`fetched_at` | 每次執行寫新檔，**寫入後不再修改** |
+| `sync/daily/jlist-YYYYMMDD-<run_id>-pNN.jsonl.gz` | 每 500 筆或每 20 分鐘寫一個分段檔（`pNN`），中途被終止最多損失一段，未寫出的項目仍在 `pending.json`。每筆 `JDoc` 成功結果一行。欄位比照月包：`JID`、`JYEAR`、`JCASE`、`JNO`、`JDATE`、`JTITLE`、`JFULL`（＝`JFULLX.JFULLCONTENT`）、`JPDF`（＝`JFULLX.JFULLPDF`）；另加 `JFULLTYPE`、`ATTACHMENTS`（只存網址）、`change_date`（`JList` 的 `date`，轉為 `YYYY-MM-DD`）、`fetched_at` | 每次執行寫新檔，**寫入後不再修改** |
 | `sync/tombstones/YYYYMMDD-<run_id>.jsonl` | 每行 `{"jid","source","detected_at"}`，`source` 為 `jdoc` 或 `delete-infor`；**不含裁判內容** | 同上 |
 | `sync/sync_log/YYYYMMDD-<run_id>.json` | 執行紀錄（見第六節） | 同上 |
 | `sync/pending/pending.json` | 續傳待辦清單 | 唯一可覆寫的檔案，只由 Cloud Run 寫入 |
@@ -78,7 +78,7 @@ Cloud Run 讀不到本機的 Parquet（`LEXCITE_PARQUET_DIR`），因此每日�
 
 | 欄位 | 每日增量 | 月包 |
 | :--- | :--- | :--- |
-| `source_pkg` | 來源檔名 `jlist-YYYYMMDD-<run_id>`（同一 JList 日期可能分多晚抓完） | `202610`、`202610_Update1` 等 |
+| `source_pkg` | 來源檔名 `jlist-YYYYMMDD-<run_id>-pNN`（同一 JList 日期可能分多晚、多段抓完） | `202610`、`202610_Update1` 等 |
 | `change_date` *(新增)* | `JList` 回傳的 `date` | 月包發布或 Update 日期 |
 | `ingested_at` | 寫入時間 | 寫入時間 |
 

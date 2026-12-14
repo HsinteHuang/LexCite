@@ -194,6 +194,33 @@ class TestDailySync(unittest.TestCase):
                 self.assertEqual(code, code_expected)
                 self.assertEqual((log["queued"], log["attempted"], log["pending_out"]), (3, attempted, left))
 
+    def test_checkpoint_survives_crash(self):
+        # 2026-12-15: the first scheduled night wrote nothing; results were only written at the
+        # end. Now every `checkpoint_every` results go out as part files with the pending list.
+        jids = [f"TPDV,115,訴,{n},20261201,1" for n in range(1, 8)]
+
+        def jdoc(_t, jid):
+            if jid == jids[5]:
+                raise KeyboardInterrupt  # stands in for the container being killed
+            return jdoc_ok(jid)
+
+        with self.assertRaises(KeyboardInterrupt):
+            self._run([{"date": "2026-12-8", "list": jids}], jdoc=jdoc, checkpoint_every=2)
+        daily = self._files("daily")
+        self.assertEqual(len(daily), 2)  # p01 (jids 1-2), p02 (jids 3-4); jid 5 was not saved yet
+        saved = {json.loads(line)["JID"] for f in daily for line in gzip.decompress(f.read_bytes()).decode("utf-8").splitlines()}
+        self.assertEqual(saved, set(jids[:4]))
+        pending = [p["jid"] for p in json.loads((self.root / "sync/pending/pending.json").read_text(encoding="utf-8"))]
+        self.assertEqual(pending, jids[4:])  # jid 5 is fetched again next night: no loss
+
+        # A full run with checkpoints writes several parts and the same totals as before.
+        self.tearDown()
+        self.setUp()
+        code, log = self._run([{"date": "2026-12-8", "list": jids + [GONE]}], checkpoint_every=3)
+        self.assertEqual(code, EXIT_OK)
+        self.assertEqual((log["succeeded"], log["removed"], log["parts"], log["pending_out"]), (7, 1, 3, 0))
+        self.assertEqual(len(self._files("daily")), 3)
+
     def test_error_rate_boundary(self):
         # Exactly 10% does not alert; above 10% does.
         jids = [f"TPDV,115,訴,{n},20261201,1" for n in range(1, 11)]

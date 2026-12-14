@@ -125,7 +125,7 @@
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重；跨月全域查詢需經 `judgments_latest` 取最新版） |
-| `source_pkg` | `VARCHAR` | 來源月包識別（如 `199601`、`199605_Update20240315`；每日增量為 `jlist-YYYYMMDD`） |
+| `source_pkg` | `VARCHAR` | 來源月包識別（如 `199601`、`199605_Update20240315`；每日增量為來源檔名 `jlist-YYYYMMDD-<run_id>-pNN`） |
 | `change_date` | `DATE` | **版本日期**：月包檔名中的 Update 日期（純月包取該月最後一天）、每日增量為 `JList` 日期。**不是裁判日期** |
 | `ingested_at` | `TIMESTAMP` | 轉檔寫入時間（UTC）；同一 `jid` 依 `change_date DESC, ingested_at DESC` 取最新版 |
 | `case_key` | `VARCHAR` | 案號鍵（法院代碼＋案類字母，如 `TPSV-112-台上-1663`），供 `citation_edges.target_case_key` 直接 `JOIN` |
