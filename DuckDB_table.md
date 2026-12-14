@@ -125,8 +125,10 @@
 | 欄位名稱 | 型別 | 說明 |
 | :--- | :--- | :--- |
 | `jid` | `VARCHAR` | 原始 6 段官方 `JID`（主鍵 PK，單月包內依 `jid` 去重；跨月全域查詢需經 `judgments_latest` 取最新版） |
-| `source_pkg` | `VARCHAR` | 來源月包識別（如 `202501` 或 `202501_Update1`，供追溯與重打包覆蓋比對） |
-| `ingested_at` | `TIMESTAMP` | 轉檔寫入時間（UTC，供跨月包或 `Update` 版本衝突時依 `pkg_month DESC, ingested_at DESC` 取最新版） |
+| `source_pkg` | `VARCHAR` | 來源月包識別（如 `199601`、`199605_Update20240315`；每日增量為 `jlist-YYYYMMDD`） |
+| `change_date` | `DATE` | **版本日期**：月包檔名中的 Update 日期（純月包取該月最後一天）、每日增量為 `JList` 日期。**不是裁判日期** |
+| `ingested_at` | `TIMESTAMP` | 轉檔寫入時間（UTC）；同一 `jid` 依 `change_date DESC, ingested_at DESC` 取最新版 |
+| `case_key` | `VARCHAR` | 案號鍵（法院代碼＋案類字母，如 `TPSV-112-台上-1663`），供 `citation_edges.target_case_key` 直接 `JOIN` |
 | `extractor_version` | `VARCHAR` *(Hive 分區)* | 抽取規則版本號（如 `v1.0.0`；**由分區目錄提供，不存於檔案內**，讀取時由 `hive_partitioning=true` 帶出） |
 | `court_code` | `VARCHAR` | 法院前 3 碼（如 `TPS`、`TPH`、`TPD`） |
 | `court_name` | `VARCHAR` | 法院中文名稱（如 `最高法院`） |
@@ -147,7 +149,8 @@
 | `source_jid` | `VARCHAR` | 本案 `JID`（外鍵 FK → `judgments.jid`） |
 | `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `source_jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
 | `extractor_version` | `VARCHAR` *(Hive 分區)* | 抽取規則版本號（如 `v1.0.0`；**由分區目錄提供，不存於檔案內**） |
-| `target_case_key` | `VARCHAR` | 被引用案號標準鍵（如 `TPS-112-台上-1663`） |
+| `target_case_key` | `VARCHAR` | 被引用案號標準鍵，**含案類字母**（如 `TPSV-112-台上-1663`、`TPSM-112-台上-1663`：最高法院民刑事可能同字號，不可合併） |
+| `target_type_inferred` | `BOOLEAN` | 案類字母是否為推定（引文未載明「民事／刑事／行政」時，沿用引用方案類） |
 | `target_jid` | `VARCHAR` | 經 `jid_index` 反查定位之完整 6 段 `JID`（可為 NULL） |
 | `stance` | `VARCHAR` | 引用立場（`aligned` / `partial` / `indirect_lower` 等，供進階計量） |
 | `occurrence_count` | `INTEGER` | 同一判決內引述次數 |
@@ -160,20 +163,61 @@
 | `source_pkg` | `VARCHAR` | 來源月包識別（搭配 `jid` 對應 `judgments_latest` 最新版本，避免重複計算） |
 | `extractor_version` | `VARCHAR` *(Hive 分區)* | 抽取規則版本號（如 `v1.0.0`；**由分區目錄提供，不存於檔案內**） |
 | `law_name` | `VARCHAR` | 法規名稱（如 `民法`、`刑法`、`民事訴訟法`） |
-| `article_no` | `VARCHAR` | 條文編號（如 `第184條`、`第276條`） |
+| `article_no` | `VARCHAR` | 條文編號原文（如 `第184條之1第1項第2款`） |
+| `article` | `INTEGER` | 條號（如 `184`），依條文分組統計用 |
+| `article_sub` | `INTEGER` | 「之」幾（如 `1`；無則 NULL） |
+| `paragraph` | `INTEGER` | 項（無則 NULL） |
+| `subparagraph` | `INTEGER` | 款（無則 NULL） |
 
 #### 表 4：`judgments_fulltext/pkg_year=<YYYY>/pkg_month=<YYYYMM>/data.parquet`（全文表，垂直分割）
-* **欄位**：`jid`（PK）、`source_pkg`（`VARCHAR`，來源月包識別）、`ingested_at`（`TIMESTAMP`，轉檔寫入時間）、`jfull`（`VARCHAR` 完整全文）、`jpdf`（`VARCHAR` 司法院 PDF 網址）。
-* **單筆取版規則**：當 `process_gdrive_queue.py` 依 `jid` 跨月包或跨重打包查詢全文時，比照 `judgments_latest` 以 **`ORDER BY pkg_month DESC, ingested_at DESC LIMIT 1`** 取得最新版本；Step 2 抽取衍生表時亦直接沿用該列之 `source_pkg` 與 `ingested_at`。
+* **欄位**：`jid`（PK）、`source_pkg`、`change_date`（版本日期，同表 1）、`ingested_at`、`jfull`（完整全文）、`jpdf`（PDF 網址），以及原始欄位 `raw_jyear`、`raw_jcase`、`raw_jno`、`raw_jdate`、`raw_jtitle`（無損保留原始 8 欄）。
+* **已移除判決不寫入**：轉檔時排除 `tombstones.jsonl`（第 16 項刪除流程產生）與 `--exclude-jids-file` 所列 `jid`；`--verify` 檢查殘留為 0。
+* **單筆取版規則**：當 `process_gdrive_queue.py` 依 `jid` 跨月包或跨重打包查詢全文時，比照 `judgments_latest` 以 **`ORDER BY change_date DESC, ingested_at DESC LIMIT 1`** 取得最新版本；Step 2 抽取衍生表時亦直接沿用該列之 `source_pkg` 與 `ingested_at`。
 * **寫入最佳化**：轉檔寫出時先 **`ORDER BY jid`**，並設定 **`COMPRESSION ZSTD`** 與較小的 **`ROW_GROUP_SIZE 10000`**（預設 122,880 列對長文過大）。如此 `process_gdrive_queue.py` 查單筆 `JID` 時可透過 Row Group Min/Max 剪枝，僅需讀取約 20～30 MB 壓縮區塊（單月檔約 1/10；解壓至記憶體約 120～150 MB）即可取得全文。
 * 平常跑計量分析完全不碰此表；僅在需要全文檢索、單案建圖或送 **Gemini API** 抽取新變數時依 `jid` 精準讀取，可無損取代 `.rar` 作為免解壓母檔。
+
+#### 分析層：`analysis/extractor_version=<ver>/*_latest.parquet`（預先去重）
+
+`build_parquet.py --materialize-latest` 在轉檔後產生三個已去重的檔案，**日常分析直接讀這三個檔，不必每次對 2,500 萬列執行視窗函數**：
+
+| 檔案 | 內容 | 排序（加速常見篩選） |
+| :--- | :--- | :--- |
+| `judgments_latest.parquet` | 每個 `jid` 只留最新版 | `court_code, jdate` |
+| `citation_edges_latest.parquet` | 只保留最新版判決的引用邊 | `target_case_key` |
+| `statute_mentions_latest.parquet` | 只保留最新版判決的法條 | `law_name, article` |
+
+```sql
+-- 例：民法第 184 條被引用件數的年度趨勢（只讀結構化小檔，不碰全文）
+SELECT year(j.jdate) AS y, COUNT(DISTINCT s.jid) AS cases
+FROM 'analysis/extractor_version=v1.0.0/statute_mentions_latest.parquet' s
+JOIN 'analysis/extractor_version=v1.0.0/judgments_latest.parquet' j USING (jid)
+WHERE s.law_name = '民法' AND s.article = 184
+GROUP BY y ORDER BY y;
+
+-- 例：被引用最多的最高法院民事判決（引用鍵與主表 case_key 直接 JOIN）
+SELECT e.target_case_key, COUNT(DISTINCT e.source_jid) AS cited_by, t.jtitle
+FROM 'analysis/extractor_version=v1.0.0/citation_edges_latest.parquet' e
+LEFT JOIN 'analysis/extractor_version=v1.0.0/judgments_latest.parquet' t ON t.case_key = e.target_case_key
+WHERE e.target_case_key LIKE 'TPSV-%'
+GROUP BY ALL ORDER BY cited_by DESC LIMIT 20;
+```
+
+#### 月包檔名規則（`build_parquet.py`）
+
+| 檔名 | 範例 | `source_pkg` | `change_date` |
+| :--- | :--- | :--- | :--- |
+| 純月包 | `199601.rar` | `199601` | 該月最後一天 |
+| 官方重打包 | `199605--(20240315Update).rar` | `199605_Update20240315` | `2024-03-15` |
+| 舊式編號 | `202501_Update1.rar` | `202501_Update1` | 該月最後一天 |
+
+同月多檔取最新者；**有無法辨識的檔名時拒絕執行**（避免靜默漏月）。
 
 ---
 
 ## 七、DuckDB 本機分析範例（Python）
 
 > [!IMPORTANT]
-> **跨月去重與版本鎖定原則**：同一筆 `JID` 可能出現在不同月份的月包（跨月重送／補正），或在 `Update` 流程未覆蓋舊檔時並存；且衍生表會隨規則演進並存多個 `extractor_version`。進行全域計量統計時，**一律先指定目標 `extractor_version` 並透過 `judgments_latest` View 查詢**（依 `pkg_month DESC, ingested_at DESC` 取最新版），`citation_edges` 與 `statute_mentions` 亦須以 `jid + source_pkg + extractor_version` 對應，避免重複計算或混入不同規則版本。
+> **跨月去重與版本鎖定原則**：同一筆 `JID` 可能出現在不同月份的月包（跨月重送／補正），或在 `Update` 流程未覆蓋舊檔時並存；且衍生表會隨規則演進並存多個 `extractor_version`。進行全域計量統計時，**一律先指定目標 `extractor_version` 並透過 `judgments_latest` View 查詢**（依 `change_date DESC, ingested_at DESC` 取最新版），`citation_edges` 與 `statute_mentions` 亦須以 `jid + source_pkg + extractor_version` 對應，避免重複計算或混入不同規則版本。
 
 ```python
 import os
@@ -191,7 +235,7 @@ con.execute(f"""
     WHERE extractor_version = '{EXTRACTOR_VER}'
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY jid
-        ORDER BY pkg_month DESC, ingested_at DESC
+        ORDER BY change_date DESC, ingested_at DESC
     ) = 1
 """)
 
@@ -274,4 +318,23 @@ print(dup_check)
 | :--- | :--- | :--- |
 | **`DOWNLOAD_DIR`**<br>*(或 **`RAR_DIR`**)* | 原始司法院 `.rar` 月包本機目錄（`opendata_sync.py` 既有變數；轉檔腳本優先讀 `RAR_DIR`，未設則 fallback 讀 `DOWNLOAD_DIR`） | `D:\LexCite\rar`（或 Google Drive 掛載路徑） |
 | **`PARQUET_DIR`** | DuckDB / Parquet 輸出與查詢目錄（內含 `judgments/`、`citation_edges/`、`statute_mentions/`、`judgments_fulltext/` 與 `synced_rar_manifest.json`） | `D:\LexCite\parquet`（建議放本機高速硬碟／SSD） |
+
+## 法院代碼表（`analysis/court_codes.parquet`／`.csv`）
+
+司法院未公開法院代碼對照表，故由判決書首行的法院自稱統計產生（`build_court_codes()`，於 `--materialize-latest` 時重建）。證據不足時名稱留空，不依代碼字母推測。
+
+| 欄位 | 說明 |
+| :--- | :--- |
+| `court_code` | JID 前三碼 |
+| `court_name` | 採用名稱：程式內對照表優先，否則用統計產生的名稱 |
+| `static_name`／`derived_name` | 程式內對照表名稱／統計產生的名稱 |
+| `header_court`、`court_evidence`、`court_purity` | 首行最常見的法院名稱、筆數、在有寫法院的判決中所占比例 |
+| `header_branch`、`branch_evidence`、`branch_purity` | 首行最常見的簡易庭／地方行政訴訟庭名稱與證據 |
+| `n_judgments` | 該代碼的判決總數 |
+| `status` | `static_confirmed`、`static_conflict`、`static_only`、`derived`、`derived_court_only`、`insufficient_evidence` |
+
+```sql
+-- 名稱不足或有衝突的代碼
+SELECT * FROM 'analysis/court_codes.parquet' WHERE status IN ('static_conflict', 'insufficient_evidence');
+```
 

@@ -580,3 +580,173 @@ with tempfile.TemporaryDirectory() as tmp:
 
 * **公開狀態檢查**：D1～D4 修正後，於臺灣時間 00:00～06:00 實跑 `--check-cases`，回報 `total`／`public`／`removed`／`errors` 筆數；**有 `removed` 時先回報使用者，不得執行 `--apply`**。
 
+### 第三批第 16 項第二次複核（2026-12-14，`e589d33`～`9015dfe`）
+
+* **實測方式**：`python -m unittest discover scripts/tests` 47 項 `OK`（skipped 1）；以現行 `src/data/cases` 對全站被引 `jid` 執行 `redact_citation_references(apply=False)`：**34／34 比對命中** ✅。
+
+| 代號 | 複核結果 | 備註 |
+| :--- | :--- | :--- |
+| D1 | ✅ | 改以 `extract_jid_from_fjud_url()` 解析後比對；四種網址寫法皆有測試；複核者重跑 34／34。 |
+| D2 | ✅（附待決） | Cloud Run Job `lexcite-jdoc-check`（`asia-east1`）已建立並實跑；workflow 以 WIF 觸發 ✅。**但 `5bbe81e` 把每日排程由 GitHub Actions 改為 GCP Cloud Scheduler**（workflow 只剩手動觸發），與使用者 2026-12-13 的決定「由 Actions 觸發 GCP」不同，回覆中未說明理由。**待使用者決定是否接受。** |
+| D3 | ✅ | 06:00～24:00 預設拒絕、`--force` 供測試、每筆間隔 0.5 秒。 |
+| D4 | ✅ | workflow 只執行 `gcloud run jobs execute --wait`，不印清單；完整報告留在 GCP log。 |
+| D5 | ✅ | 回覆已更新並勾選。 |
+| 公開狀態實跑 | ✅ | 2026-12-14 00:50 CST：41 筆中 7 件主案全數公開；3 筆 1996 年前判例、2 筆家事案件 API 不支援；**未執行 `--apply`** ✅。 |
+
+#### 使用者決定（2026-12-14）
+
+* **排程位置：接受 Cloud Scheduler**（`30 0 * * *`，`Asia/Taipei`）；`check-jdoc-public.yml` 保留手動觸發。`Daily_Sync_Design.md` 第 17 項每日同步比照辦理。
+* **家事案件：照建議處理**（見下方第 2 點），列為第 16-1 項。
+* **第 16 項結案**（第 16-1 項另行追蹤）。
+
+#### 待使用者決定／已知限制（已決定，保留原文）
+
+1. **排程位置**：Cloud Scheduler（準時、不受 GitHub 排程延遲影響）或 GitHub Actions 排程（狀態集中在 GitHub，使用者原決定）。
+2. **家事案件無法以 `JDoc` 檢查**：`jdoc_skip_reason()` 將法院代碼第 4 碼為 `U` 者（如 `TPHU`、`TPDU`）標為 `skipped`。家事案件是隱私最敏感的類型，這代表**家事判決被移除時，本流程偵測不到**。建議：報告中 `skipped` 一律呈現為「未檢查」而非視同公開，並以月包 `Delete-Infor` 比對補足；站內現有 2 筆（`TPHV-111-家上更一-16`、`TPDV-107-家繼訴-81`）可由使用者每月人工於 FJUD 確認。1996 年前判例同屬未檢查，但風險低。
+
+#### 範圍外的變更（未列入工作項目，未複核）
+
+* `.github/workflows/deploy-cloudrun.yml`（`854f1fb`、`66189ae`）：push `Dockerfile`／`scripts/**`／`src/data/cases/**` 時自動建置映像並更新 3 個 Cloud Run Job，並**自動刪除**舊映像與舊 workflow 紀錄。對應 `GCP_AUTO.md` 的規劃，但未經工作項目驗收。
+* `scripts/build_parquet.py`、`scripts/tests/test_build_parquet.py`（`9015dfe`，710 行）：DuckDB＋Parquet 轉換工具，屬 `DuckDB_table.md` 範圍，尚未開工作項目。
+* 建議另開第四批工作項目複核以上兩項。
+
+#### [ ] 16-1. 家事案件與 1996 年前判例的「未檢查」處理
+
+* **依據**：使用者 2026-12-14 決定；第 16 項第二次複核「待使用者決定／已知限制」第 2 點。
+* **修正方式**：
+  * `check_cases_via_jdoc()` 報告中 `skipped` 一律標示為「未檢查」（`unchecked`），統計與 log 不得計入公開；Cloud Run log 的摘要列須分列「公開／移除／錯誤／未檢查」。
+  * 月包 `Delete-Infor` 處理時，對站內所有 `jid`（含家事案件與 1996 年前判例）比對；命中者依第 16 項流程處理（先回報，不自動 `--apply`）。
+  * 在 `README.md` 或 `HANDOVER.md` 記載：站內家事案件引用（目前 `TPHV-111-家上更一-16`、`TPDV-107-家繼訴-81`）由使用者**每月**於 FJUD 人工確認仍公開。
+* **驗收標準**：測試涵蓋家事與 1996 年前 `jid` 被標為 `unchecked`、`Delete-Infor` 命中家事 `jid` 時列入刪除清單。
+* **處理回覆**：
+
+---
+---
+
+# 第四批：DuckDB＋Parquet 本機轉檔（`scripts/build_parquet.py`）
+
+* **建立日期**：2026-12-14
+* **實作者**：Claude Code（使用者指示直接修改 `build_parquet.py`）
+* **監督／複核者**：Codex
+* **狀態**：進行中（未 commit）
+
+## 工作摘要（隨做隨記）
+
+### 1. 複核 agy 版本（`9015dfe`）發現的問題
+
+| 代號 | 問題 | 證據 |
+| :--- | :--- | :--- |
+| B1（阻擋） | 檔名規則只認 `YYYYMM.rar`、`YYYYMM_UpdateN.rar`；Drive 實際為 `199605--(20240315Update).rar`。**369 個月包中 330 個被靜默略過** | 以唯讀腳本列出 Drive 全部檔名並套用 `parse_archive_package_info()`：辨識 39、無法辨識 330 |
+| B2 | `change_date` 取**判決日期**，同一 `jid` 多版本時 `judgments_latest` 取不到最新版 | 讀程式：`jdate_iso` 寫入 `change_date` |
+| B3 | JSON 讀取失敗（含 BOM）靜默略過、不計數；未核對筆數 | `except: continue`，manifest 只記 `row_count` |
+| B4 | 未排除已被司法院移除的判決（第 16 項 tombstones），重轉會寫回 | 讀程式 |
+| B5 | 法院代碼錯誤：`KSD` 標為橋頭地院、`TPA` 標為臺北高等行政法院 | `COURT_PREFIX_MAP` |
+| B6 | 法條名稱帶入前文（「係犯刑法」「又依民事訴訟法」） | 探測 `extract_statute_mentions()` |
+| B7 | 引用抽取漏高雄地院、最高行政法院等；`TPS-112-台上-1663` 不分民刑事，**民事與刑事同字號會合併計算** | 探測 `extract_citation_edges()` |
+| B8 | 逐筆 `executemany` 寫入、整月全文載入記憶體，全庫轉檔過慢 | 讀程式 |
+
+### 2. 修改內容（`scripts/build_parquet.py`）
+
+* **檔名**：支援 `YYYYMM.rar`、`YYYYMM--(YYYYMMDDUpdate).rar`、`YYYYMM_UpdateN.rar`；同月取最新 Update；`source_pkg` 如 `199605_Update20240315`。**有無法辨識的檔名時拒絕執行**（`--allow-unrecognized` 才繼續）；新增 `--list` 預覽。
+* **`change_date`**：改為月包日期（檔名中的 Update 日期；純月包取該月最後一天）。
+* **讀檔**：`utf-8-sig`；逐檔計數 `json_files`／`records`／`parse_errors`／`missing_jid`／包內重複；有錯誤時**整月不寫入並中止**（`--allow-errors` 才略過），manifest 記錄錯誤樣本。
+* **移除判決**：讀 `<parquet-dir>/tombstones.jsonl` 與 `--exclude-jids-file`，Step 1 不寫入；`--verify` 檢查全文表中已移除 `jid` 為 0。
+* **法院代碼**：更正並補齊（高雄地院 `KSD`、橋頭 `CTD`、最高行政法院 `TPA`、各高等行政法院、金門分院、高雄少家）；`--verify` 列出未知代碼以便由實際資料補齊。
+* **法條**：清除前文（以「依／違反／係犯／適用」等為界）；新增數值欄 `article`、`article_sub`、`paragraph`、`subparagraph`（如「第184條之1第1項第2款」→ 184／1／1／2），方便依條號分組。
+* **引用**：補齊法院；**鍵值加入案件類別**（`TPSV-112-台上-1663`、`TPSM-112-台上-1663`），類別取自字號後的「民事／刑事／行政」，未載明時沿用引用方類別並標 `target_type_inferred=true`。
+* **主表新增 `case_key`**（同格式），引用表可直接 `JOIN judgments ON target_case_key = case_key`，不必先查 `jid_index`。
+* **效能**：Step 1／Step 2 改為串流寫出 NDJSON 暫存檔，再以 DuckDB `read_json` 一次寫成 Parquet；Step 2 以 `fetchmany` 分批讀取；新增 `--temp-dir`。
+* **`--verify`**：逐月比對 manifest 與 Parquet 筆數、讀檔錯誤總數、已移除判決殘留、跨月重複、未知法院代碼與案類。
+
+### 3. 測試
+
+* `scripts/tests/test_build_parquet.py` 改寫為 14 項：真實檔名格式、最新 Update 選取、無法辨識檔名回報、BOM、讀檔錯誤中止、排除已移除判決、晚發布版本勝出（即使先轉）、民刑事同字號不合併、條號拆解、法院代碼、法條清理、分區鍵不寫入檔案。
+* 以含 DuckDB 2.0.1 的專案外虛擬環境執行：14／14 通過；系統 Python（無 duckdb）全部測試 54 項通過（DuckDB 測試略過）。
+
+### 4. 真實月包測試（進行中）
+
+* 自 Drive 下載 `199601.rar`、`199605--(20240315Update).rar`、`202609--(20261116Update).rar`（260 MB）至專案外暫存目錄，輸出亦在專案外。結果待補。
+* **1996 兩個月包**：`199601` 1,130 筆、`199605` 1,142 筆；JSON 檔數＝寫入筆數，讀檔錯誤 0、包內重複 0。
+* **效能問題與修正**：`202609` 解壓後 96,509 個 JSON（平均 6 KB）。單執行緒逐檔讀取時 Python CPU 僅 5%，瓶頸是逐檔等待磁碟與 Windows Defender 即時掃描，推估全庫（約 2,500 萬檔）需 25 小時以上。改為 `ThreadPoolExecutor` 平行讀檔（`pool.map` 保持檔案順序，包內重複仍為「最後一筆勝出」），新增 `--workers`（預設 CPU×4，上限 32）。實測 32 執行緒讀取 3,000 個未快取檔案約 2,600 檔／秒（約 10 倍）。
+* **本機設定（使用者提供）**：`LEXCITE_ARCHIVE_DIR=G:\我的雲端硬碟\LexCite`（Google 雲端硬碟電腦版，369 個 `.rar`、52.43 GB；另有 `pending_queue.json` 不屬月包、程式略過）；`LEXCITE_PARQUET_DIR=G:\我的雲端硬碟\LexCite\parquet`（尚未建立）。輸出位於雲端硬碟會自動上傳；使用者目前在 1 Gbps 環境，可接受。解壓暫存仍走本機系統暫存目錄（`--temp-dir` 可指定），不寫入雲端硬碟。
+* **新增 `--materialize-latest`**：產生 `analysis/extractor_version=<ver>/` 下三個去重後的分析檔（`judgments_latest`、`citation_edges_latest`、`statute_mentions_latest`），日常分析不必每次對全庫跑視窗函數；`DuckDB_table.md` 已同步更新欄位、檔名規則與分析層說明。
+* **`202609` 實測（平行讀檔後）**：Step 1 共 175 秒（96,509 筆，JSON 檔數＝筆數，錯誤 0）；Step 2＋分析層＋驗證 23 秒。依 rar 總量（52.43 GB／0.26 GB ≈ 200 倍）推估**全庫約 11 小時**。全文表 109 MB／月。
+
+### 5. 實測發現並修正的抽取問題
+
+| 問題 | 修正 | 實測效果 |
+| :--- | :--- | :--- |
+| 全文為固定寬度硬換行，換行落在詞中（「民\r\n事訴訟法」「台上\r\n字第」） | 抽取前移除換行（`flatten_text()`） | `202609` 引用邊 25,708 → 38,816（+51%），「事訴訟法」等殘缺名稱消失 |
+| 早期判決使用中文數字（「第二條第三款」「八十二年度台上字第二二四八號」） | 新增 `to_int()`（阿拉伯、全形、位值式與十百千式中文數字），條號一律轉為阿拉伯數字 | `199601` 法條 0 → 4,777、引用 0 → 145 |
+| 早期判決法院寫「台」（「台灣高等法院台南分院」） | 比對引用前將地名「台灣／台北／台中／台南／台東」統一為「臺」，字別「台上」不受影響 | 同上 |
+| 主文標題後的段落標題有全形空白（「犯　罪　事　實」），找不到結尾 | 結尾標題容許空白；找不到結尾時取前 200 字 | 未抓到主文由 29% 降為 27%，剩餘主要為支付命令（`司促`、`促`）等本無主文的裁判 |
+| 法條名稱夾帶前文（「犯刑法」「符合刑法」「本件聲請核與票據法」） | 分析層以語料統計正規化：前綴若出現在 3 個以上不同常見法規前即視為句子文字並去除；「修正前／修正後／現行」另存 `amend_tag`；原名保留於 `law_name_raw`；「同法」等代稱剔除 | 「陸海空軍刑法」正確保留；樣本僅 3 個月，門檻不足處待全庫自動收斂 |
+| 早期 JID 只有 5 段（無序號，如 `TPCM,85,台覆,1,19960126`） | 移除清單接受 5 或 6 段 | — |
+| 法院代碼 `TPC` 於 1996 年為司法院（冤獄賠償覆議） | 名稱改為「司法院（含憲法法庭）」 | — |
+| 未知法院代碼 14%：`xxE`（簡易庭，如 `TPE`、`KSE`）、`xxT`（地方行政訴訟庭，如 `TPTA`） | **不猜測名稱**，保留代碼；`--verify` 列出清單，待以官方代碼表補齊 | — |
+
+### 6. Codex 複核意見處理（8 點，皆成立並修正）
+
+| # | Codex 意見 | 修正 | 測試 |
+| :---: | :--- | :--- | :--- |
+| R1 | 指定的排除檔不存在、JSON 行損壞或缺 `jid` 時靜默略過 | 明確指定的檔案不存在即 `FileNotFoundError`（預設 `tombstones.jsonl` 可不存在）；損壞行或無有效 JID（5 或 6 段）即 `ValueError` 並標示檔名與行號 | `test_excluded_jids_errors_are_not_silent` |
+| R2 | 只更新撤除清單時，Step 1 沿用舊全文 | manifest 記錄撤除清單雜湊 `excluded_digest`；月包未變但清單變更時，以 `ANTI JOIN` 從既有全文檔剔除（不必重新解壓），並產生新 `build_id` | `test_removal_list_change_propagates` |
+| R3 | Step 2 只比對 `source_pkg`，Step 1 重建後仍沿用舊衍生表 | Step 1 每次寫入產生 `build_id`；Step 2 記錄 `step1_build_id`，不一致即重建 | 同上 |
+| R4 | `--verify` 只查全文殘留，且有問題仍回傳成功 | 檢查全文、三張衍生表（所有版本）與分析層；另檢查缺衍生表、衍生表過期；彙整 `problems`，有問題時結束代碼為 1 | 同上；實際執行 `exit=0`／有殘留時 `ok=false` |
+| R5 | JSON 為 `null` 或陣列含非物件時略過且不計錯誤；可能產生空月包 | 計入 `invalid_records` 並列為錯誤；有 JSON 檔卻無任何判決紀錄時中止 | `test_unreadable_json_aborts_month`（新增 `null`、`[1, 2]`） |
+| R6 | 三張衍生表逐檔替換，中途失敗留下新舊混合 | 三張表全部寫成暫存檔後才替換；替換前先將該月自 manifest 移除並存檔，中斷後必定重建 | — |
+| R7 | 法名要求「法」前至少兩字，單獨的「民法第184條」「刑法第271條」漏抓 | 改為至少一字 | `test_single_character_law_names` |
+| R8 | `--limit` 在兩階段各自選月份，可能處理不同月份 | `--step all` 搭配 `--months`／`--limit` 時，Step 2 只處理 Step 1 選定的月份 | 真實樣本 `--limit 1`：Step 1、Step 2 皆為 `199601` |
+
+* **測試**：`test_build_parquet.py` 20 項（含 DuckDB 端對端）通過；系統 Python 全部測試通過。
+* **樣本最終驗證**：三個真實月包 `--materialize-latest --verify`：`ok=true`、`problems=[]`、跨月重複 0、筆數一致。
+
+### 7. 待使用者決定
+
+* 正式全庫轉檔（約 11 小時，輸出至 `LEXCITE_PARQUET_DIR`）的開跑時間。
+* 未知法院代碼（簡易庭、地方行政訴訟庭等）是否取得官方代碼表補齊名稱。
+
+
+### 8. 法院代碼表查詢結果（2026-12-14）
+
+* **官方代碼表不存在於公開來源**：查了司法院裁判書開放 API 規格（114.08.22，只說明 JID＝法院別＋裁判類別…，類別 V/M/A/P/C）、GitHub `GOV-TW/Judicial-OD`、data.gov.tw 資料集 94184（已下架），都沒有「代碼→法院名稱」對照表。資料開放平台的資料集清單需 JavaScript 才能顯示，未能確認。
+* **替代來源：判決書首行的法院自稱**。在三個樣本月包統計每個代碼的首行：
+  * 各地院、高院、最高法院、高等行政法院一致率 87–100%。
+  * `xxT` 首行為「地方行政訴訟庭」（98–100%），所屬高等行政法院以代碼前兩碼對應（TPT 臺北、TCT 臺中、KST 高雄）。
+  * `xxE` 39 個代碼，每個都對應到唯一的「○○簡易庭」名稱，但多數判決首行只寫地方法院，證據筆數 1～728 筆不等（例如 KME 只有 1 筆，且未寫出完整庭名）。
+* **建議**：全庫轉檔後，以全庫首行統計自動產生代碼表：證據足夠才填名稱，並記錄依據筆數；證據不足就保留空值，不用代碼字母猜測。待使用者決定。
+
+### 9. 法院代碼表自動產生與分批執行（2026-12-14，使用者指示）
+
+* **`build_court_codes()`**（`--materialize-latest` 時執行）：統計每個代碼的判決首行（前 300 字，「台」統一為「臺」）中的法院名稱與「○○簡易庭／地方行政訴訟庭」，輸出 `analysis/court_codes.parquet` 與 `court_codes.csv`。
+  * 法院名稱：證據 ≥ 20 筆、在有寫法院的判決中占 ≥ 90%、且涵蓋 ≥ 30% 的判決，才填入。
+  * 庭名：證據 ≥ 5 筆、占 ≥ 1%、在有寫庭名的判決中占 ≥ 90%，才接在法院名稱後。「…地方法院簡易庭」這種沒寫庭名的寫法不算證據。
+  * `status`：`static_confirmed`（與程式內對照表一致）、`static_conflict`、`static_only`、`derived`、`derived_court_only`（只確定到法院，與其他代碼同名）、`insufficient_evidence`（留空）。每列保留證據筆數。
+  * `judgments_latest.court_name` 對未知代碼改用代碼表名稱。
+  * 樣本結果：derived 29、static_confirmed 35、derived_court_only 11、insufficient 1（TPP：「公務員懲戒委員會」與「懲戒法院」新舊名混用，留空）、static_conflict 0。
+* **`--max-hours N` 分批執行**：每個月包開始前，以本次已處理月包的速度估算所需時間，超過預算就不再開始新月份，結束代碼 3；再下同一指令即從未完成的月份續跑。`--step all` 改為每個月包 Step 1 完成後立即做 Step 2，中途停下時已完成的月份都是完整的；分析層與驗證只在全部完成時執行。
+* 測試 22 項通過（新增 `test_court_codes_from_headers`、`test_max_hours_stops_and_resumes`）。
+
+### 10. 全庫轉檔交接說明（給接手者：Claude 或 Codex）
+
+使用者指示：Claude 額度不足時由 Codex 接手。轉檔是獨立的本機程式，與 Claude 工作階段無關，接手者只需檢查批次結果並啟動下一批。
+
+* **第一批**：2026-12-14 23:05 啟動，PID 12336，`--max-hours 4.5`。
+  * 記錄檔：`%LEXCITE_PARQUET_DIR%\logs\batch-20261214-2305.out.log`／`.err.log`
+  * 369 個月包全部可辨識。全庫預估約 11 小時，約需 3 批。
+* **判斷批次狀態**：記錄檔最後幾行——
+  * `Batch time budget reached … N month(s) left`：本批正常結束（結束代碼 3），啟動下一批。
+  * 出現 `Verify summary` 且 `"ok": true`：全部完成。
+  * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
+  * 程序是否還在跑：`Get-Process -Id <PID>`。
+* **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
+  ```powershell
+  $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
+  $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUNBUFFERED='1'
+  Start-Process python -ArgumentList '-B','scripts\build_parquet.py','--step','all','--max-hours','4.5','--materialize-latest','--verify' -RedirectStandardOutput "$pq\logs\batch-$s.out.log" -RedirectStandardError "$pq\logs\batch-$s.err.log" -WindowStyle Hidden -PassThru
+  ```
+* **注意**：
+  * 一次只能跑一個批次。啟動前確認前一批的程序已結束，同時跑兩批會搶寫 manifest。
+  * 輸出在 Google 雲端硬碟（`G:`），批次結束後等同步完成再關機。
+  * 本批 `Removed judgments to exclude: 0`：`%LEXCITE_PARQUET_DIR%\tombstones.jsonl` 尚不存在。日後把撤除清單放進去再執行一次，程式會自動剔除（不必重新解壓），也會重建受影響月份的衍生表。
+  * 全部完成後，回報驗證摘要與 `analysis\court_codes.csv` 中 `insufficient_evidence`／`static_conflict` 的代碼給使用者。
