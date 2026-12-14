@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 8596，記錄檔 `batch-20261215-0036`。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 12808，記錄檔 `batch-20261215-0503`。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -878,3 +878,9 @@ with tempfile.TemporaryDirectory() as tmp:
 4. **`daily_sync.py` 試跑誤報**：`untouched` 改計 `len(items[limit:])`。測試涵蓋 `--limit` 小於、等於、大於佇列長度，以及錯誤率恰為 10%（不告警）與 20%（告警）。
 
 全部測試通過。正在執行的轉檔批次（PID 8596）不受影響；這些修正從下一批開始生效。
+
+#### 第四批轉檔進度（2026-12-15 05:05，Claude Code）
+
+* 第二批（PID 8596，00:36～05:03）達 4.4 小時上限正常結束：完成至 200807，累計 151／369 個月，剩 218 個月（200808～202609）。無錯誤。
+* 05:03 啟動第三批 **PID 12808**（記錄檔 `batch-20261215-0503`），使用含 `0992966`、`dba50a9` 的程式，已從 200808 開始。
+
