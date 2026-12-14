@@ -823,3 +823,4 @@ with tempfile.TemporaryDirectory() as tmp:
 * 每日同步：JList 回傳 `2026-12-08` 共 **4,612** 筆；試跑 20 筆成功 14、失敗 6，Drive `sync/daily`／`pending`／`sync_log` 三類檔案皆已寫入。結束代碼 3（`--limit` 留下工作，屬預期），GCP 將該次執行記為失敗。
 * 失敗 6 筆皆為宜蘭地院（`ILDM` 刑移調、毒聲），JDoc 回 `{"error":"並未將物件參考設定為物件的執行個體。"}`（API 端 .NET 例外，非「查無資料」，不可視為撤除）。隨機抽 60 筆：59 成功、1 筆同類錯誤（`ILDM` 附民移調），約 2%。
 * 調整 `daily_sync.py`：零星 JDoc 錯誤照常隔晚重試、連續 3 晚失敗才放棄，`sync_log` 依錯誤類型統計（`errors`），**不觸發告警**；只有未處理完（05:50 截止或 `--limit`）或錯誤率超過 10% 才以代碼 3 結束。新增測試 `test_scattered_api_errors_do_not_alert`；全部 79 項通過。
+* **告警已設定（2026-12-15，使用者於 Cloud Shell 完成）**：Email 通知管道＋「`lexcite-jdoc-check` 執行失敗」告警政策。第 18 項驗收（收到告警信截圖）待白天以手動執行觸發：服務時段外執行時，兩個步驟都會在呼叫 API 與寫入 Drive 之前因時段檢查失敗，可安全觸發一次告警。
