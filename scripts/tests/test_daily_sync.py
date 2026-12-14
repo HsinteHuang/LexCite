@@ -185,9 +185,30 @@ class TestDailySync(unittest.TestCase):
         )
 
     def test_limit_for_trial_runs(self):
-        code, log = self._run([{"date": "2026-12-8", "list": [A, B, OLD]}], limit=1)
-        self.assertEqual(code, EXIT_INCOMPLETE)
-        self.assertEqual((log["queued"], log["attempted"], log["pending_out"]), (3, 1, 2))
+        # Codex review: a limit at or above the queue length must not report work left.
+        for limit, code_expected, attempted, left in ((1, EXIT_INCOMPLETE, 1, 2), (3, EXIT_OK, 3, 0), (10, EXIT_OK, 3, 0)):
+            with self.subTest(limit=limit):
+                self.tearDown()
+                self.setUp()
+                code, log = self._run([{"date": "2026-12-8", "list": [A, B, OLD]}], limit=limit)
+                self.assertEqual(code, code_expected)
+                self.assertEqual((log["queued"], log["attempted"], log["pending_out"]), (3, attempted, left))
+
+    def test_error_rate_boundary(self):
+        # Exactly 10% does not alert; above 10% does.
+        jids = [f"TPDV,115,訴,{n},20261201,1" for n in range(1, 11)]
+
+        def run(bad_count):
+            bad = set(jids[:bad_count])
+            return self._run([{"date": "2026-12-8", "list": jids}],
+                             jdoc=lambda _t, j: {"error": "並未將物件參考設定為物件的執行個體。"} if j in bad else jdoc_ok(j))
+
+        code, log = run(1)
+        self.assertEqual((code, log["status"]), (EXIT_OK, "ok_with_errors"))
+        self.tearDown()
+        self.setUp()
+        code, log = run(2)
+        self.assertEqual((code, log["status"]), (EXIT_INCOMPLETE, "high_error_rate"))
 
     def test_write_once_files(self):
         self.store.create("sync/daily", "x.jsonl.gz", b"1")

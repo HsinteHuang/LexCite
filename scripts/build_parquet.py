@@ -608,6 +608,7 @@ def run_step1_month(
     allow_errors: bool = False,
     temp_root: pathlib.Path | None = None,
     workers: int | None = None,
+    manifest_path: pathlib.Path | None = None,
 ) -> bool:
     """Convert one monthly archive into judgments_fulltext/.../data.parquet."""
     pkg_year = pkg["pkg_year"]
@@ -629,7 +630,7 @@ def run_step1_month(
             return False
         # Same archive, but the removal list changed: drop newly removed judgments from the
         # existing file instead of re-extracting the archive.
-        return prune_fulltext_month(con, out_file, pkg_month, manifest, excluded_jids, digest)
+        return prune_fulltext_month(con, out_file, pkg_month, manifest, excluded_jids, digest, manifest_path)
 
     print(f"[Step 1] Extracting {pkg['filename']} -> {out_file} ...", flush=True)
     ingested_at = datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" ")
@@ -756,7 +757,13 @@ def run_step1_month(
 
 
 def prune_fulltext_month(
-    con, out_file: pathlib.Path, pkg_month: str, manifest: dict, excluded_jids: set[str], digest: str
+    con,
+    out_file: pathlib.Path,
+    pkg_month: str,
+    manifest: dict,
+    excluded_jids: set[str],
+    digest: str,
+    manifest_path: pathlib.Path | None = None,
 ) -> bool:
     """
     Rewrite one judgments_fulltext month without the given JIDs; gives the month a new build_id.
@@ -780,37 +787,43 @@ def prune_fulltext_month(
     )
     before = int(manifest["step1"][pkg_month].get("row_count", 0))
     after = int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{_sql_path(tmp)}')").fetchone()[0])
-    tmp.replace(out_file)
     entry = manifest["step1"][pkg_month]
+    # Record the new build_id and row count BEFORE the swap, but the new digest only AFTER it.
+    # Interrupted before the swap: the old file still holds the removed JIDs and the digest
+    # differs, so the next run prunes again. Interrupted after the swap: the next run finds no
+    # hits and only updates the digest, while the new build_id makes Step 2 rebuild.
     entry.update(
         {
             "row_count": after,
             "excluded_removed": int(entry.get("excluded_removed", 0)) + (before - after),
-            "excluded_digest": digest,
             "build_id": uuid.uuid4().hex,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
     )
+    if manifest_path is not None:
+        save_manifest(manifest_path, manifest)
+    tmp.replace(out_file)
+    entry["excluded_digest"] = digest
     print(f"[Step 1] {pkg_month}: removal list changed, pruned {before - after} row(s).", flush=True)
     return True
 
 
-_EXCLUDED_LOADED: dict[int, str] = {}
-
-
 def _load_excluded_table(con, excluded_jids: set[str]) -> None:
-    """(Re)create TEMP TABLE _excluded; skipped when this connection already holds the same set."""
+    """
+    (Re)create TEMP TABLE _excluded. The digest of what was loaded is kept in a temp table on
+    the same connection, so the reload is skipped only when this connection's own table was
+    built from the same set.
+    """
     digest = excluded_digest(excluded_jids)
-    if _EXCLUDED_LOADED.get(id(con)) == digest:
-        try:
-            con.execute("SELECT 1 FROM _excluded LIMIT 0")
+    try:
+        if con.execute("SELECT digest FROM _excluded_meta").fetchone() == (digest,):
             return
-        except Exception:  # noqa: BLE001 - table gone (new connection reusing the id)
-            pass
+    except Exception:  # noqa: BLE001 - no meta table yet on this connection
+        pass
     con.execute("CREATE OR REPLACE TEMP TABLE _excluded (jid VARCHAR)")
     if excluded_jids:
         con.execute("INSERT INTO _excluded SELECT unnest(?::VARCHAR[])", [sorted(excluded_jids)])
-    _EXCLUDED_LOADED[id(con)] = digest
+    con.execute("CREATE OR REPLACE TEMP TABLE _excluded_meta AS SELECT ? AS digest", [digest])
 
 
 J_COLUMNS = (
@@ -1201,9 +1214,9 @@ def verify_parquet_store(
     )
     # Monthly-package rows (data.parquet) are checked against Step 1; nightly files separately.
     ft_by_month = {m: n for m, f, n in by_file if f == "data.parquet"}
-    daily_files = {f: n for _, f, n in by_file if f.startswith("daily-")}
     result["fulltext_rows"] = int(sum(n for _, _, n in by_file))
-    result["daily_fulltext_rows"] = int(sum(daily_files.values()))
+    # One source can span several months (same file name in each partition): sum every group.
+    result["daily_fulltext_rows"] = int(sum(n for _, f, n in by_file if f.startswith("daily-")))
 
     # Per-month row counts must equal what Step 1 recorded in the manifest.
     if manifest is not None:
@@ -1222,9 +1235,17 @@ def verify_parquet_store(
         expected_daily = sum(int(i.get("row_count", 0)) for i in daily_book.values())
         if expected_daily != result["daily_fulltext_rows"]:
             mismatches.append({"daily": True, "manifest": expected_daily, "parquet": result["daily_fulltext_rows"]})
-        result["daily_missing_derived"] = sorted(
-            name for name, info in daily_book.items() if extractor_version not in info.get("derived", {})
-        )
+        def daily_complete(info: dict) -> bool:
+            if extractor_version not in info.get("derived", {}):
+                return False
+            name = f"daily-{info.get('source_pkg', '')}.parquet"
+            return all(
+                (parquet_dir / t / f"extractor_version={extractor_version}" / f"pkg_year={m[:4]}" / f"pkg_month={m}" / name).is_file()
+                for m in info.get("months", [])
+                for t in ("judgments", "citation_edges", "statute_mentions")
+            )
+
+        result["daily_missing_derived"] = sorted(name for name, info in daily_book.items() if not daily_complete(info))
 
         # Step 2 completeness is checked here, before any early return, so a store whose
         # derived tables were never built cannot pass. A month counts as derived only when the
@@ -1693,6 +1714,7 @@ def main() -> int:
                 allow_errors=args.allow_errors,
                 temp_root=args.temp_dir,
                 workers=args.workers or None,
+                manifest_path=manifest_path,
             ):
                 save_manifest(manifest_path, manifest)
                 if pkg["size_bytes"] > 50_000_000:  # small archives are dominated by fixed overhead

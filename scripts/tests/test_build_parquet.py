@@ -15,6 +15,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from build_parquet import (
+    excluded_digest,
     COURT_PREFIX_MAP,
     clean_law_name,
     extract_citation_edges,
@@ -548,6 +549,72 @@ class TestDuckDBEndToEnd(unittest.TestCase):
             self._daily(sync / "daily" / "jlist-20261209-r4.jsonl.gz", [{"JID": "bad"}])
             with patch.object(sys, "argv", base + ["--step", "daily"]), self.assertRaises(RuntimeError):
                 build_parquet.main()
+
+    def test_prune_interrupted_after_swap_still_rebuilds_derived(self):
+        # Codex review: crash after the pruned file replaced data.parquet but before the final
+        # manifest save. Re-reading the manifest from disk and re-running must still rebuild
+        # Step 2 so no derived or analysis table keeps the removed JID.
+        import duckdb  # type: ignore
+        from build_parquet import load_manifest, materialize_latest, run_step1_month, run_step2_month, save_manifest, verify_parquet_store
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            arc, pq = root / "archives", root / "parquet"
+            arc.mkdir()
+            pq.mkdir()
+            a, b = "TPSV,115,台上,1001,20260902,1", "TPHV,115,上,7,20260905,1"
+            self._zip(arc / "202609.zip", {f"{i}.json": json.dumps(_sample(j), ensure_ascii=False).encode() for i, j in enumerate((a, b))})
+            mp = pq / "synced_rar_manifest.json"
+            con = duckdb.connect(":memory:")
+            manifest = {"step1": {}, "step2": {}}
+            pkg = select_latest_archives(arc)[0]
+            run_step1_month(con, pkg, pq, manifest, manifest_path=mp)
+            run_step2_month(con, "2026", "202609", pq, "v1.0.0", manifest)
+            save_manifest(mp, manifest)
+
+            run_step1_month(con, pkg, pq, manifest, excluded_jids={b}, manifest_path=mp)  # prunes, then "crashes"
+            manifest = load_manifest(mp)  # only what reached disk before the crash
+            self.assertNotEqual(manifest["step1"]["202609"].get("excluded_digest"), excluded_digest({b}))
+
+            run_step1_month(con, pkg, pq, manifest, excluded_jids={b}, manifest_path=mp)
+            self.assertTrue(run_step2_month(con, "2026", "202609", pq, "v1.0.0", manifest))
+            materialize_latest(con, pq, "v1.0.0")
+            stats = verify_parquet_store(con, pq, "v1.0.0", manifest=manifest, excluded_jids={b})
+            self.assertTrue(stats["ok"], stats["problems"])
+            self.assertEqual(set(stats["removed_jids_present"].values()), {0})
+            con.close()
+
+    def test_daily_source_spanning_two_months(self):
+        # Codex review: one source file in two partitions must count both; a missing derived
+        # file in either month must fail --verify.
+        import build_parquet
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            pq, sync = root / "parquet", root / "sync"
+            pq.mkdir()
+            rows = []
+            for jid, date in (("TPDV,115,訴,1,20261130,1", "2026-11-30"), ("TPDV,115,訴,2,20261201,1", "2026-12-01")):
+                rec = _sample(jid)
+                rec.update({"change_date": date, "fetched_at": "2026-12-15T00:40:00+08:00"})
+                rows.append(rec)
+            self._daily(sync / "daily" / "jlist-x-r1.jsonl.gz", rows)
+            base = ["build_parquet.py", "--parquet-dir", str(pq), "--sync-dir", str(sync)]
+            with patch.object(sys, "argv", base + ["--step", "daily"]):
+                self.assertEqual(build_parquet.main(), 0)
+            import duckdb  # type: ignore
+
+            con = duckdb.connect(":memory:")
+            manifest = json.loads((pq / "synced_rar_manifest.json").read_text(encoding="utf-8"))
+            stats = build_parquet.verify_parquet_store(con, pq, "v1.0.0", manifest=manifest)
+            self.assertEqual(stats["daily_fulltext_rows"], 2)
+            self.assertEqual(stats["row_count_mismatches"], [])
+            self.assertEqual(stats["daily_missing_derived"], [])
+            (pq / "citation_edges" / "extractor_version=v1.0.0" / "pkg_year=2026" / "pkg_month=202611" / "daily-jlist-x-r1.parquet").unlink()
+            stats = build_parquet.verify_parquet_store(con, pq, "v1.0.0", manifest=manifest)
+            self.assertEqual(stats["daily_missing_derived"], ["jlist-x-r1.jsonl.gz"])
+            self.assertFalse(stats["ok"])
+            con.close()
 
     def test_latest_version_follows_package_date(self):
         import duckdb  # type: ignore

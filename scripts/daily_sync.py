@@ -319,8 +319,9 @@ def run_sync(
     errors: dict[str, int] = {}
     items = list(queue.values())
     if limit > 0:  # trial runs: the rest goes to pending untouched
-        retry.extend(items[limit:])
-        untouched += len(items) - limit
+        rest = items[limit:]  # empty when the limit is at or above the queue length
+        retry.extend(rest)
+        untouched += len(rest)
         items = items[:limit]
     done = 0
     for i, item in enumerate(items):
