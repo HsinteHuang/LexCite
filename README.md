@@ -320,7 +320,8 @@ npm run build  # 產出靜態檔案至 ./out
 | `scripts/build_jid_index.py` | 增量年度 JID 索引建置腳本，以 `lsar` 讀取 `.rar` 內部檔名（不解壓）產出按民國年分檔之 `<year>.txt.gz`，支援 Google Drive `jid_index/` 與 GitHub Release 自動備援。 |
 | `scripts/resolve_citation_urls.py` | 引用判決連結解析器，依站內案件與輕量年度 JID 索引自動回填各引用判決之精準 `fjudId`、`fjudUrl`（`data.aspx?ty=JD&id=...`）、`rocDate` 與 `localSlug`。 |
 | `scripts/process_deletions.py` | 移除與不公開裁判法遵處理器，支援 `JDoc`「查無資料」與 `Delete-Infor` 解析、他案引用去連結與摘錄遮蔽、`jid_index` 刪除、`deletion_log` 寫入及夜間 `--check-cases` 唯讀檢查。 |
-| `scripts/tests/` | Python 單元測試套件（`test_verify_citations.py`、`test_process_deletions.py`）。 |
+| `scripts/build_parquet.py` | 本機 DuckDB + Parquet 兩段式轉檔腳本（支援 `LEXCITE_ARCHIVE_DIR`／`LEXCITE_PARQUET_DIR`、ZSTD 壓縮、Hive 分區、跨版本隔離與 `--verify` 去重驗證）。 |
+| `scripts/tests/` | Python 單元測試套件（`test_verify_citations.py`、`test_process_deletions.py`、`test_build_parquet.py`）。 |
 | `scripts/requirements.txt` | Python 腳本相依套件清單（`google-api-python-client`、`google-auth`、`pymupdf`、`pillow`）。 |
 | `scripts/run_opendata_sync.bat` | Windows 工作排程器用批次檔，設定 UTF-8 編碼後執行 `opendata_sync.py` 並將輸出寫入 `scripts/sync.log`。 |
 
