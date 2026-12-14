@@ -162,6 +162,18 @@ class TestHelpers(unittest.TestCase):
         keys = {e[2] for e in extract_citation_edges("TPCM,85,台覆,1,19960126", "P", text)}
         self.assertEqual(keys, {"TPSM-82-台上-2248", "TNHM-84-上訴-12"})
 
+    def test_docket_regex_has_no_catastrophic_backtracking(self):
+        # 200204 hung for 30+ minutes: a long numeral run after 字第 with no closing 號.
+        import time
+
+        text = "最高法院九十年度台上字第" + "一二三四五六七八九〇" * 20 + "、一二三四。" * 50
+        start = time.perf_counter()
+        self.assertEqual(extract_citation_edges("J", "P", text), [])
+        self.assertLess(time.perf_counter() - start, 1.0)
+        # A list of dockets still yields one edge each.
+        keys = {e[2] for e in extract_citation_edges("TPHM,91,上訴,1,20020403,1", "P", "最高法院九十年度台上字第六八二、六八三號刑事判決")}
+        self.assertEqual(keys, {"TPSM-90-台上-682", "TPSM-90-台上-683"})
+
     def test_article_parts(self):
         rows = extract_statute_mentions("J", "P", "依民法第184條之1第1項第2款、第195條規定。")
         got = {r[3]: r[4:] for r in rows}
@@ -428,6 +440,40 @@ class TestDuckDBEndToEnd(unittest.TestCase):
             manifest = json.loads((pq / "synced_rar_manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(sorted(manifest["step1"]), ["202608", "202609"])
             self.assertEqual(sorted(manifest["step2"]["v1.0.0"]), ["202608", "202609"])
+
+    def test_verify_fails_without_step2_or_with_invalid_records(self):
+        # Codex review: a store with full text but no derived tables must not pass --verify,
+        # and records skipped under --allow-errors must count as data loss.
+        import duckdb  # type: ignore
+        from build_parquet import run_step1_month, run_step2_month, verify_parquet_store
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            arc, pq = root / "archives", root / "parquet"
+            arc.mkdir()
+            pq.mkdir()
+            good = json.dumps(_sample("TPSV,115,台上,1,20260901,1"), ensure_ascii=False).encode()
+            self._zip(arc / "202609.zip", {"1.json": good, "2.json": b"[1]"})
+            con = duckdb.connect(":memory:")
+            manifest = {"step1": {}, "step2": {}}
+            run_step1_month(con, select_latest_archives(arc)[0], pq, manifest, allow_errors=True)
+
+            stats = verify_parquet_store(con, pq, "v1.0.0", manifest=manifest)
+            self.assertFalse(stats["ok"])
+            self.assertEqual(stats["months_missing_step2"], ["202609"])
+            self.assertEqual(stats["invalid_records_total"], 1)
+
+            run_step2_month(con, "2026", "202609", pq, "v1.0.0", manifest)
+            stats = verify_parquet_store(con, pq, "v1.0.0", manifest=manifest)
+            self.assertEqual(stats["months_missing_step2"], [])
+            self.assertFalse(stats["ok"])  # the invalid record is still reported as data loss
+            self.assertIn("JSON read errors recorded in manifest (built with --allow-errors)", stats["problems"])
+
+            # A derived file deleted after the fact is caught too.
+            (pq / "citation_edges" / "extractor_version=v1.0.0" / "pkg_year=2026" / "pkg_month=202609" / "data.parquet").unlink()
+            stats = verify_parquet_store(con, pq, "v1.0.0", manifest=manifest)
+            self.assertEqual(stats["months_missing_step2"], ["202609"])
+            con.close()
 
     def test_latest_version_follows_package_date(self):
         import duckdb  # type: ignore

@@ -160,7 +160,10 @@ CASE_CITATION_RE = re.compile(
     r"|臺灣高等法院(?:(?:臺中|臺南|高雄|花蓮)分院)?|福建高等法院金門分院"
     r"|智慧財產(?:及商業)?法院|臺灣高雄少年及家事法院"
     r"|臺灣[\u4e00-\u9fff]{2}地方法院|福建[\u4e00-\u9fff]{2}地方法院)"
-    rf"(?P<year>{NUM})\s*年度?\s*(?P<word>[\u4e00-\u9fff]{{1,6}}?)字第\s*(?P<nums>(?:{NUM}|、)+)\s*號"
+    # nums: one number, then "、number" repeats. The separator is required between numbers, so
+    # the match is unambiguous; "(?:{NUM}|、)+" nests "+" in "+" and backtracks exponentially on
+    # a long numeral run with no closing 號 (hung on 200204, 2026-12-15).
+    rf"(?P<year>{NUM})\s*年度?\s*(?P<word>[\u4e00-\u9fff]{{1,6}}?)字第\s*(?P<nums>{NUM}(?:、{NUM})*)\s*號"
     r"(?P<kind>(?:民事|刑事|行政)?(?:判決|裁定|判例))?"
 )
 _NUM_TOKEN_RE = re.compile(NUM)
@@ -977,6 +980,25 @@ def verify_parquet_store(
         result["row_count_mismatches"] = mismatches
         result["parse_errors_total"] = sum(int(i.get("parse_errors", 0)) for i in manifest.get("step1", {}).values())
         result["missing_jid_total"] = sum(int(i.get("missing_jid", 0)) for i in manifest.get("step1", {}).values())
+        result["invalid_records_total"] = sum(int(i.get("invalid_records", 0)) for i in manifest.get("step1", {}).values())
+
+        # Step 2 completeness is checked here, before any early return, so a store whose
+        # derived tables were never built cannot pass. A month counts as derived only when the
+        # manifest says so AND all three files exist.
+        built = manifest.get("step1", {})
+        derived = manifest.get("step2", {}).get(extractor_version, {})
+
+        def derived_files_exist(month: str) -> bool:
+            return all(
+                (parquet_dir / t / f"extractor_version={extractor_version}" / f"pkg_year={month[:4]}" / f"pkg_month={month}" / "data.parquet").is_file()
+                for t in ("judgments", "citation_edges", "statute_mentions")
+            )
+
+        result["months_missing_step2"] = sorted(m for m in built if m not in derived or not derived_files_exist(m))
+        result["months_stale_step2"] = sorted(
+            m for m, info in derived.items()
+            if m in built and info.get("step1_build_id") != built[m].get("build_id")
+        )
 
     # Removed judgments must not be present in ANY table: full text, every extractor version
     # of the derived tables, and the analysis layer.
@@ -1040,14 +1062,6 @@ def verify_parquet_store(
     result["unknown_case_type_rows"] = int(
         con.execute(f"SELECT COUNT(*) FROM {base} AND case_type = '其他'").fetchone()[0]
     )
-    if manifest is not None:
-        built = set(manifest.get("step1", {}))
-        derived = manifest.get("step2", {}).get(extractor_version, {})
-        result["months_missing_step2"] = sorted(built - set(derived))
-        result["months_stale_step2"] = sorted(
-            m for m, info in derived.items()
-            if m in built and info.get("step1_build_id") != manifest["step1"][m].get("build_id")
-        )
     return _finish_verify(result)
 
 
@@ -1056,7 +1070,7 @@ def _finish_verify(result: dict) -> dict:
     problems = []
     if result.get("row_count_mismatches"):
         problems.append(f"{len(result['row_count_mismatches'])} month(s) with row-count mismatch")
-    if result.get("parse_errors_total") or result.get("missing_jid_total"):
+    if result.get("parse_errors_total") or result.get("missing_jid_total") or result.get("invalid_records_total"):
         problems.append("JSON read errors recorded in manifest (built with --allow-errors)")
     residue = {k: v for k, v in (result.get("removed_jids_present") or {}).items() if v}
     if residue:

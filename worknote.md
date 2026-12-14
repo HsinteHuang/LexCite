@@ -773,6 +773,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 8596，記錄檔 `batch-20261215-0036`。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -824,3 +825,15 @@ with tempfile.TemporaryDirectory() as tmp:
 * 失敗 6 筆皆為宜蘭地院（`ILDM` 刑移調、毒聲），JDoc 回 `{"error":"並未將物件參考設定為物件的執行個體。"}`（API 端 .NET 例外，非「查無資料」，不可視為撤除）。隨機抽 60 筆：59 成功、1 筆同類錯誤（`ILDM` 附民移調），約 2%。
 * 調整 `daily_sync.py`：零星 JDoc 錯誤照常隔晚重試、連續 3 晚失敗才放棄，`sync_log` 依錯誤類型統計（`errors`），**不觸發告警**；只有未處理完（05:50 截止或 `--limit`）或錯誤率超過 10% 才以代碼 3 結束。新增測試 `test_scattered_api_errors_do_not_alert`；全部 79 項通過。
 * **告警已設定（2026-12-15，使用者於 Cloud Shell 完成）**：Email 通知管道＋「`lexcite-jdoc-check` 執行失敗」告警政策。第 18 項驗收（收到告警信截圖）待白天以手動執行觸發：服務時段外執行時，兩個步驟都會在呼叫 API 與寫入 Drive 之前因時段檢查失敗，可安全觸發一次告警。
+
+### 全庫轉檔卡在 200204 與 Codex 第二輪意見（2026-12-15 00:28～00:45）
+
+* **Codex 監看發現**：第一批（PID 12336）在 200204 停住約 34 分鐘，程序持續占用一個核心。經確認：200204 的 Step 1 已完成（33,656 筆），卡在 **Step 2**，沒有子程序。
+* **原因（已證實）**：`CASE_CITATION_RE` 的案號部分 `(?:{NUM}|、)+`，而 `NUM` 本身是 `[…]+`，形成巢狀重複。遇到「字第」後面接著一長串數字、又沒有「號」時，回溯次數呈指數成長。這是第 5 節加入中文數字時引入的；200204 有 84 筆判決在「字第」後有 18 字以上的數字串。以同一段文字比較：舊寫法 20 秒仍未結束，新寫法 0.00 毫秒。
+* **修正**：改為 `{NUM}(?:、{NUM})*`（數字之間必須有頓號，不再有歧義），一般文字的比對結果與舊寫法相同，所以已完成的 1996/01～2002/03 不必重跑。新寫法跑 200204 全月 33,656 筆共 11.4 秒，最慢一筆 26 毫秒。新增測試 `test_docket_regex_has_no_catastrophic_backtracking`。
+* **重新啟動**：停止 PID 12336，00:36 以修正後的程式啟動 **PID 8596**（記錄檔 `batch-20261215-0036`，`--max-hours 4.5`），已完成 200204 的 Step 2 並繼續往下。
+* **Codex 驗證漏洞兩點（皆成立並修正）**：
+  1. 🔴 衍生表完全沒有產出時，`--verify` 會在「沒有 judgments 檔」處提早回傳，未檢查 Step 2 是否缺漏 → 改為在提早回傳前檢查 `months_missing_step2`，且 manifest 有記錄之外，**三張衍生表的檔案都要存在**才算完成。
+  2. 🟠 `invalid_records`（`--allow-errors` 時略過的非物件紀錄）未列入驗證失敗條件 → 新增 `invalid_records_total`，與 `parse_errors_total`、`missing_jid_total` 同樣視為資料損失。
+  * 測試 `test_verify_fails_without_step2_or_with_invalid_records`；`test_build_parquet.py` 24 項、全部測試通過。正在執行的批次使用啟動當時的程式，但驗證只在最後一批全部完成時執行，屆時會用到新程式。
+* **Codex 另指出**：`--max-hours` 只在開始下一個月前檢查，無法保證準時停止。屬實：一個月包通常只需數分鐘，所以超時不多；但若再遇到程式卡住，時間限制擋不住。交接說明的判斷方式補上「記錄檔超過 15 分鐘沒有新輸出即視為卡住」。
