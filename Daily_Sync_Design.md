@@ -38,7 +38,7 @@
 ## 三、每日流程
 
 ```text
-Cloud Run Job（asia-east1；由 Cloud Scheduler 每日 00:30 Asia/Taipei 觸發）
+Cloud Run Job `lexcite-jdoc-check`（asia-east1；由 Cloud Scheduler 每日 00:30 Asia/Taipei 觸發，`nightly.py` 先做站內公開檢查，再執行以下流程）
   1. Auth → Token（失敗重試 3 次，間隔 1 分鐘）
   2. JList → 取得 D-7 異動清單 {date, list}
   3. 逐筆 JDoc（單執行緒＋每筆間隔，例如 0.5～1 秒；05:50 前未完成者記錄續傳點）
@@ -49,7 +49,7 @@ Cloud Run Job（asia-east1；由 Cloud Scheduler 每日 00:30 Asia/Taipei 觸發
   6. 未完成或失敗 → 發通知（見第六節）；隔晚優先續傳
 ```
 
-* **觸發方式（使用者決定，2026-12-14，取代 2026-12-13 的 GitHub Actions 排程）**：由 **Cloud Scheduler** 每日 00:30（`Asia/Taipei`）觸發 Cloud Run Job，與第 16 項 `lexcite-jdoc-check` 相同；GitHub Actions 只保留 `workflow_dispatch` 手動觸發。判決相關的完整 log 只留在 GCP（不公開）。Job 本身仍須檢查服務時段並於 05:50 前停止。
+* **觸發方式（使用者決定，2026-12-14，取代 2026-12-13 的 GitHub Actions 排程）**：由 **Cloud Scheduler** 每日 00:30（`Asia/Taipei`）觸發；**與第 16 項共用 `lexcite-jdoc-check` 的 Job 與排程**（使用者決定，2026-12-14，維持 3 個免費排程），由 `nightly.py` 依序執行；GitHub Actions 只保留 `workflow_dispatch` 手動觸發。判決相關的完整 log 只留在 GCP（不公開）。Job 本身仍須檢查服務時段並於 05:50 前停止。
 * **在雲端執行**：家用網路上傳僅 2～3 Mbps，不適合；Cloud Run 位於臺灣區域（`asia-east1`）以避免境外 IP 連線問題（第三方實測曾有境外 IP 逾時情形，未經官方證實）。
 * **續傳**：同一晚未抓完的 JID 寫入 Drive `sync/pending/pending.json`，隔晚在新清單之前優先處理。
 

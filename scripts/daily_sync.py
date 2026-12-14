@@ -371,7 +371,7 @@ def run_sync(
     return finish(EXIT_OK, "ok")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     from opendata_sync import load_local_env
 
     load_local_env()
@@ -382,7 +382,7 @@ def main() -> int:
     parser.add_argument("--no-index", action="store_true", help="Do not update jid_index.")
     parser.add_argument("--force", action="store_true", help="Skip the 00:00-06:00 service-window check (tests only).")
     parser.add_argument("--limit", type=int, default=0, help="Trial runs: fetch at most N JIDs; the rest stay pending.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.local_dir:
         store: Store = LocalStore(args.local_dir)

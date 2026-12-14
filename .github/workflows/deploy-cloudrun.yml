@@ -17,6 +17,7 @@ on:
       - "scripts/resolve_citation_urls.py"
       - "scripts/process_deletions.py"
       - "scripts/daily_sync.py"
+      - "scripts/nightly.py"
       - "src/data/cases/**"
   workflow_dispatch:
 
@@ -66,11 +67,7 @@ jobs:
         run: |
           # Deploy by commit SHA so each job shows exactly which commit it runs.
           IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
-          for JOB in lexcite-opendata-sync lexcite-night-queue lexcite-jdoc-check lexcite-daily-sync; do
-            if ! gcloud run jobs describe "$JOB" --project="${{ env.PROJECT_ID }}" --region="${{ env.REGION }}" >/dev/null 2>&1; then
-              echo "::warning::Cloud Run Job $JOB does not exist yet; skipped (see GCP_AUTO.md section 7)."
-              continue
-            fi
+          for JOB in lexcite-opendata-sync lexcite-night-queue lexcite-jdoc-check; do
             echo "Updating $JOB -> $IMAGE"
             gcloud run jobs update "$JOB" \
               --project="${{ env.PROJECT_ID }}" \

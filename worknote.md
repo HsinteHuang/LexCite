@@ -457,7 +457,7 @@ with tempfile.TemporaryDirectory() as tmp:
 * **驗收標準**：以模擬失敗（例如錯誤帳密）觸發一次告警，回報收到的 Email 截圖與告警政策設定。
 * **處理回覆**：（2026-12-14，Claude Code）
   * 程式端完成：`daily_sync.py` 結束代碼 `1` Auth／JList 失敗、`2` JList 無資料（即使仍有續傳工作）、`3` 有未完成或放棄的 JID；`sync_log` 寫入 Drive。
-  * 告警設定指令寫在 `GCP_AUTO.md` 第七節（Email 通知管道＋「Job 執行失敗」告警政策，涵蓋 `lexcite-daily-sync` 與 `lexcite-jdoc-check`）。「排程完全沒有觸發」的資料缺漏告警需在 Console 建立。
+  * 告警設定指令寫在 `GCP_AUTO.md` 第七節（Email 通知管道＋「Job 執行失敗」告警政策，後改為只監看 `lexcite-jdoc-check`，見「與 jdoc-check 共用排程」）。「排程完全沒有觸發」的資料缺漏告警需在 Console 建立。
   * 月包與 JList 累計數的比對留待第 17-2 項（本機併入後由 `build_parquet.py --verify` 報告）。
   * **尚待使用者執行**告警設定與模擬失敗驗收。
 
@@ -808,4 +808,11 @@ with tempfile.TemporaryDirectory() as tmp:
 * W3：移除刪除 workflow 紀錄的步驟與 `actions: write` 權限。
 * W4：`paths` 改列 Dockerfile 實際複製的檔案（含本檔與 `daily_sync.py`）。
 * 驗收（`workflow_dispatch` 後回報映像標籤與 Job 映像）待下次推送後確認。
+
+### 與 jdoc-check 共用排程（2026-12-14，使用者決定）
+
+* GCP 已有 3 個 Cloud Scheduler 排程（每個帳單帳戶每月 3 個免費），每日同步不另建排程，改由 `lexcite-jdoc-check` 的 00:30 排程一併執行。
+* 新增 `scripts/nightly.py`：先執行站內公開檢查（`check_cases_via_jdoc`），再執行 `daily_sync.main()`；前者失敗不影響後者；任一失敗即非 0 結束，記錄 `NIGHTLY check_cases=<代碼> daily_sync=<代碼>`。`nightly.py` 之後的選項轉給 `daily_sync`（如 `--limit 20`）。測試 `scripts/tests/test_nightly.py` 4 項。
+* `Dockerfile` 加入 `nightly.py`；`deploy-cloudrun.yml` 回到更新 3 個 Job；`check-jdoc-public.yml` 手動觸發改以 `--args` 只跑站內檢查。
+* `GCP_AUTO.md` 第七節改寫為修改 `lexcite-jdoc-check`（`--args=-B,nightly.py`、加 Drive 憑證、逾時 6 小時），不再建立 `lexcite-daily-sync` 與新排程；告警政策只監看 `lexcite-jdoc-check`。`Daily_Sync_Design.md` 同步更新。
 

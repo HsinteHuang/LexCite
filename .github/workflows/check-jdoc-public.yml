@@ -23,5 +23,8 @@ jobs:
       - name: Execute Cloud Run Job (lexcite-jdoc-check in asia-east1)
         run: |
           echo "Triggering lexcite-jdoc-check in asia-east1..."
-          gcloud run jobs execute lexcite-jdoc-check --region asia-east1 --wait
+          # The job's default command is nightly.py (site check + daily sync, hours long).
+          # A manual run only needs the site check, so override the arguments.
+          gcloud run jobs execute lexcite-jdoc-check --region asia-east1 \
+            --args="-B,scripts/process_deletions.py,--check-cases" --wait
           echo "lexcite-jdoc-check completed. Inspect private Cloud Run Job logs in GCP Console for full details."
