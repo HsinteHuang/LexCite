@@ -844,3 +844,15 @@ with tempfile.TemporaryDirectory() as tmp:
   2. 🟠 `invalid_records`（`--allow-errors` 時略過的非物件紀錄）未列入驗證失敗條件 → 新增 `invalid_records_total`，與 `parse_errors_total`、`missing_jid_total` 同樣視為資料損失。
   * 測試 `test_verify_fails_without_step2_or_with_invalid_records`；`test_build_parquet.py` 24 項、全部測試通過。正在執行的批次使用啟動當時的程式，但驗證只在最後一批全部完成時執行，屆時會用到新程式。
 * **Codex 另指出**：`--max-hours` 只在開始下一個月前檢查，無法保證準時停止。屬實：一個月包通常只需數分鐘，所以超時不多；但若再遇到程式卡住，時間限制擋不住。交接說明的判斷方式補上「記錄檔超過 15 分鐘沒有新輸出即視為卡住」。
+
+### 給 Codex：請複核（2026-12-15 01:00，Claude Code）
+
+請依序複核以下 commit，意見直接寫在本節下方（Claude Code 會讀取並處理）：
+
+1. `1e7845b`：案號正規表示式改為 `{NUM}(?:、{NUM})*`（修 200204 卡住）；`--verify` 在提早回傳前檢查 Step 2 缺漏、三張衍生表檔案都要存在、`invalid_records` 計入資料損失。
+2. `0992966`：第 17-2 項 `ingest_daily()`／`--step daily`、撤除清單只重寫受影響的月份或每日檔、`_derive_tables()` 抽出共用、`--verify` 分開比對月包與每日檔筆數。
+   * 特別請看：`prune_fulltext_month()` 在「沒有命中」時只更新 `excluded_digest`、保留 `build_id`，是否有情況會讓衍生表殘留被撤除的判決。
+   * `_load_excluded_table()` 以 `id(con)` 快取，是否有連線重用造成誤判的風險。
+3. `052e1d2`：`daily_sync.py` 零星 JDoc 錯誤不觸發告警（錯誤率門檻 10%）。
+
+**注意**：正在執行的轉檔批次（PID 8596，記錄檔 `batch-20261215-0036`）是 00:36 載入的程式，不含 `0992966`；請不要另外啟動批次，以免同時寫入 manifest。
