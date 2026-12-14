@@ -78,7 +78,7 @@ Cloud Run 讀不到本機的 Parquet（`LEXCITE_PARQUET_DIR`），因此每日�
 
 | 欄位 | 每日增量 | 月包 |
 | :--- | :--- | :--- |
-| `source_pkg` | `jlist-YYYYMMDD`（異動日期） | `202610`、`202610_Update1` 等 |
+| `source_pkg` | 來源檔名 `jlist-YYYYMMDD-<run_id>`（同一 JList 日期可能分多晚抓完） | `202610`、`202610_Update1` 等 |
 | `change_date` *(新增)* | `JList` 回傳的 `date` | 月包發布或 Update 日期 |
 | `ingested_at` | 寫入時間 | 寫入時間 |
 

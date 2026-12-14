@@ -338,3 +338,17 @@ print(dup_check)
 SELECT * FROM 'analysis/court_codes.parquet' WHERE status IN ('static_conflict', 'insufficient_evidence');
 ```
 
+## 每日同步資料（第 17-2 項，`--step daily`，`--step all` 時最後執行）
+
+`daily_sync.py` 每晚寫入 Drive `LexCite/sync/daily/jlist-<JList 日期>-<run_id>.jsonl.gz`，本機 `build_parquet.py` 依 `change_date` 的年月併入：
+
+| 檔案 | 說明 |
+| :--- | :--- |
+| `judgments_fulltext/pkg_year=Y/pkg_month=M/daily-<來源檔名>.parquet` | 與月包 `data.parquet` 並存，**不覆蓋**月包 |
+| `judgments`／`citation_edges`／`statute_mentions` 下同名 `daily-*.parquet` | 衍生表 |
+
+* `source_pkg` 為來源檔名（如 `jlist-20261208-20261215-000349-d7e2d6`），`change_date` 為 JList 日期，`ingested_at` 為抓取時間（UTC）。
+* `judgments_latest` 依 `change_date DESC, ingested_at DESC` 取最新版，所以同一判決的每日版本與月包版本會自動取較新者；`--verify` 的 `dup_jids` 因此會計入「同時有月包版與每日版」的判決，屬正常。
+* 撤除清單：`sync/tombstones/*.jsonl` 每次執行都會讀入。清單變更時，只有**確實含有被撤除判決**的月份或每日檔才會重寫並重建衍生表，其他只更新紀錄。
+* manifest 的 `daily` 區段記錄每個來源檔的筆數、月份與衍生表版本；`--verify` 比對每日檔總筆數並檢查衍生表是否齊全。
+

@@ -438,12 +438,19 @@ with tempfile.TemporaryDirectory() as tmp:
   * **尚待使用者在 Cloud Shell 執行**：`GCP_AUTO.md` 第七節（建立 Job、試跑、排程）。驗收的「試跑 3 晚」須在 Job 建立後進行。
 
 
-#### [ ] 17-2. 本機併入每日資料與撤除清單（Claude Code 實作）
+#### [x] 17-2. 本機併入每日資料與撤除清單（Claude Code 實作）
 
 * **依據**：`Daily_Sync_Design.md` 第四節（二）、第五節。
 * **修正方式**：`build_parquet.py` 讀取 `<LEXCITE_ARCHIVE_DIR>/sync/daily/*.jsonl.gz`，寫入 `judgments_fulltext/pkg_year=/pkg_month=/daily-*.parquet`（依 `change_date` 年月，不覆蓋月包 `data.parquet`）並重建該月衍生表；`sync/tombstones/*.jsonl` 自動納入撤除清單。
 * **前置**：第 17 項試跑產生第一批真實檔案後開始，以實際檔案格式為準。
-* **處理回覆**：
+* **處理回覆**：（2026-12-15，Claude Code，`/goal` 自主作業期間）
+  * `build_parquet.py` 新增 `ingest_daily()` 與 `--step daily`（`--step all` 在月包全部完成後自動執行）、`--sync-dir`（預設 `<LEXCITE_ARCHIVE_DIR>/sync`）。每個來源檔依 `change_date` 年月寫成 `daily-<來源檔名>.parquet`（全文與三張衍生表），不動月包檔；`ingested_at` 取抓取時間並換成 UTC。
+  * `sync/tombstones/*.jsonl` 每次執行都併入撤除清單。**效能修正**：撤除清單變更時，月份與每日檔都先查是否含有被撤除的判決，沒有就只更新雜湊值，不重寫也不重做 Step 2（否則每晚一筆撤除就會重寫全庫）。
+  * 第二步抽取邏輯拆成 `_derive_tables()`，月包與每日檔共用。
+  * `--verify`：月包筆數只比對 `data.parquet`；另比對每日檔總筆數、檢查每日檔衍生表是否齊全，`invalid_records` 一併計入。
+  * 測試：`test_nightly_sync_files_merged`（併入、取最新版、撤除清單、重跑略過、損壞行中止）；`test_removal_list_change_propagates` 加驗「無關的撤除不重寫」。以試跑真實檔（14 筆）併入暫存資料庫確認欄位正確。
+  * **正式併入**：等全庫轉檔最後一批（`--step all`）完成時自動執行；正在跑的批次（PID 8596）是舊程式，不含此步驟，不會與它衝突。
+
 
 #### [ ] 18. 同步監控與通知
 

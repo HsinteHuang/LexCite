@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import gzip
 import hashlib
 import json
 import os
@@ -757,8 +758,20 @@ def run_step1_month(
 def prune_fulltext_month(
     con, out_file: pathlib.Path, pkg_month: str, manifest: dict, excluded_jids: set[str], digest: str
 ) -> bool:
-    """Rewrite one judgments_fulltext month without the given JIDs; gives the month a new build_id."""
+    """
+    Rewrite one judgments_fulltext month without the given JIDs; gives the month a new build_id.
+    When none of the JIDs is in the file (the usual case: a new tombstone touches one month),
+    only the recorded digest is updated, so nothing is rewritten and Step 2 is not redone.
+    """
     _load_excluded_table(con, excluded_jids)
+    hits = int(
+        con.execute(
+            f"SELECT COUNT(*) FROM read_parquet('{_sql_path(out_file)}', hive_partitioning=false) f JOIN _excluded x USING (jid)"
+        ).fetchone()[0]
+    )
+    if hits == 0:
+        manifest["step1"][pkg_month]["excluded_digest"] = digest
+        return True  # manifest changed; data and build_id unchanged
     tmp = out_file.with_suffix(".parquet.tmp")
     con.execute(
         f"COPY (SELECT f.* FROM read_parquet('{_sql_path(out_file)}', hive_partitioning=false) f "
@@ -782,10 +795,22 @@ def prune_fulltext_month(
     return True
 
 
+_EXCLUDED_LOADED: dict[int, str] = {}
+
+
 def _load_excluded_table(con, excluded_jids: set[str]) -> None:
+    """(Re)create TEMP TABLE _excluded; skipped when this connection already holds the same set."""
+    digest = excluded_digest(excluded_jids)
+    if _EXCLUDED_LOADED.get(id(con)) == digest:
+        try:
+            con.execute("SELECT 1 FROM _excluded LIMIT 0")
+            return
+        except Exception:  # noqa: BLE001 - table gone (new connection reusing the id)
+            pass
     con.execute("CREATE OR REPLACE TEMP TABLE _excluded (jid VARCHAR)")
     if excluded_jids:
-        con.executemany("INSERT INTO _excluded VALUES (?)", [(j,) for j in sorted(excluded_jids)])
+        con.execute("INSERT INTO _excluded SELECT unnest(?::VARCHAR[])", [sorted(excluded_jids)])
+    _EXCLUDED_LOADED[id(con)] = digest
 
 
 J_COLUMNS = (
@@ -815,49 +840,25 @@ def _write_ndjson_table(con, ndjson: pathlib.Path, columns: str, order_by: str, 
     return tmp
 
 
-def run_step2_month(
+def _derive_tables(
     con,
-    pkg_year: str,
-    pkg_month: str,
-    parquet_dir: pathlib.Path,
-    extractor_version: str,
-    manifest: dict,
-    force: bool = False,
+    ft_file: pathlib.Path,
+    j_out: pathlib.Path,
+    e_out: pathlib.Path,
+    s_out: pathlib.Path,
+    label: str,
     temp_root: pathlib.Path | None = None,
     batch_size: int = 2000,
-    manifest_path: pathlib.Path | None = None,
-) -> bool:
-    """Derive judgments, citation_edges, and statute_mentions for one pkg_month."""
-    ft_file = parquet_dir / "judgments_fulltext" / f"pkg_year={pkg_year}" / f"pkg_month={pkg_month}" / "data.parquet"
-    if not ft_file.is_file():
-        return False
-
-    def out_path(table: str) -> pathlib.Path:
-        return (
-            parquet_dir / table / f"extractor_version={extractor_version}"
-            / f"pkg_year={pkg_year}" / f"pkg_month={pkg_month}" / "data.parquet"
-        )
-
-    j_out, e_out, s_out = out_path("judgments"), out_path("citation_edges"), out_path("statute_mentions")
-
-    step1_info = manifest.get("step1", {}).get(pkg_month, {})
-    prev2 = manifest.get("step2", {}).get(extractor_version, {}).get(pkg_month)
-    if (
-        not force
-        and prev2
-        and prev2.get("step1_build_id") is not None
-        and prev2.get("step1_build_id") == step1_info.get("build_id")
-        and j_out.is_file()
-        and e_out.is_file()
-        and s_out.is_file()
-    ):
-        return False
-
-    print(f"[Step 2:{extractor_version}] Deriving tables for {pkg_month} ...", flush=True)
+) -> tuple[Counter, list[tuple[pathlib.Path, pathlib.Path]]]:
+    """
+    Derive judgments / citation_edges / statute_mentions rows from one full-text file.
+    Writes the three outputs as <out>.parquet.tmp and returns (counts, [(tmp, out), ...]);
+    the caller swaps them in after updating its manifest.
+    """
     counts = Counter()
     if temp_root is not None:
         temp_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"lexcite_step2_{pkg_month}_", dir=temp_root) as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"lexcite_step2_{label}_", dir=temp_root) as tmp:
         tmp_dir = pathlib.Path(tmp)
         j_nd, e_nd, s_nd = tmp_dir / "j.ndjson", tmp_dir / "e.ndjson", tmp_dir / "s.ndjson"
         cur = con.execute(
@@ -930,13 +931,56 @@ def run_step2_month(
             (_write_ndjson_table(con, e_nd, E_COLUMNS, "source_jid, target_case_key", e_out, 50000), e_out),
             (_write_ndjson_table(con, s_nd, S_COLUMNS, "jid, law_name, article_no", s_out, 50000), s_out),
         ]
-        # All three tables are fully written before any is swapped in. The month is marked
-        # incomplete in the manifest during the swap, so an interruption forces a rebuild.
-        manifest.setdefault("step2", {}).setdefault(extractor_version, {}).pop(pkg_month, None)
-        if manifest_path is not None:
-            save_manifest(manifest_path, manifest)
-        for tmp, out in tmps:
-            tmp.replace(out)
+    return counts, tmps
+
+
+def run_step2_month(
+    con,
+    pkg_year: str,
+    pkg_month: str,
+    parquet_dir: pathlib.Path,
+    extractor_version: str,
+    manifest: dict,
+    force: bool = False,
+    temp_root: pathlib.Path | None = None,
+    batch_size: int = 2000,
+    manifest_path: pathlib.Path | None = None,
+) -> bool:
+    """Derive judgments, citation_edges, and statute_mentions for one pkg_month."""
+    ft_file = parquet_dir / "judgments_fulltext" / f"pkg_year={pkg_year}" / f"pkg_month={pkg_month}" / "data.parquet"
+    if not ft_file.is_file():
+        return False
+
+    def out_path(table: str) -> pathlib.Path:
+        return (
+            parquet_dir / table / f"extractor_version={extractor_version}"
+            / f"pkg_year={pkg_year}" / f"pkg_month={pkg_month}" / "data.parquet"
+        )
+
+    j_out, e_out, s_out = out_path("judgments"), out_path("citation_edges"), out_path("statute_mentions")
+
+    step1_info = manifest.get("step1", {}).get(pkg_month, {})
+    prev2 = manifest.get("step2", {}).get(extractor_version, {}).get(pkg_month)
+    if (
+        not force
+        and prev2
+        and prev2.get("step1_build_id") is not None
+        and prev2.get("step1_build_id") == step1_info.get("build_id")
+        and j_out.is_file()
+        and e_out.is_file()
+        and s_out.is_file()
+    ):
+        return False
+
+    print(f"[Step 2:{extractor_version}] Deriving tables for {pkg_month} ...", flush=True)
+    counts, tmps = _derive_tables(con, ft_file, j_out, e_out, s_out, pkg_month, temp_root, batch_size)
+    # All three tables are fully written before any is swapped in. The month is marked
+    # incomplete in the manifest during the swap, so an interruption forces a rebuild.
+    manifest.setdefault("step2", {}).setdefault(extractor_version, {}).pop(pkg_month, None)
+    if manifest_path is not None:
+        save_manifest(manifest_path, manifest)
+    for tmp, out in tmps:
+        tmp.replace(out)
 
     manifest.setdefault("step2", {}).setdefault(extractor_version, {})[pkg_month] = {
         "source_pkg": step1_info.get("source_pkg", pkg_month),
@@ -948,6 +992,190 @@ def run_step2_month(
     }
     print(f"  -> judgments={counts['j']}, citation_edges={counts['e']}, statute_mentions={counts['s']}", flush=True)
     return True
+
+
+def _utc_naive(stamp) -> str | None:
+    """ISO time with offset (daily_sync's fetched_at, CST) -> naive UTC, like Step 1's ingested_at."""
+    try:
+        t = datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return None
+    if t.tzinfo is not None:
+        t = t.astimezone(timezone.utc).replace(tzinfo=None)
+    return t.isoformat(sep=" ")
+
+
+def ingest_daily(
+    con,
+    sync_dir: pathlib.Path,
+    parquet_dir: pathlib.Path,
+    extractor_version: str,
+    manifest: dict,
+    excluded_jids: set[str] | None = None,
+    allow_errors: bool = False,
+    force: bool = False,
+    temp_root: pathlib.Path | None = None,
+    manifest_path: pathlib.Path | None = None,
+) -> int:
+    """
+    Item 17-2: merge nightly sync files (Drive LexCite/sync/daily/jlist-*.jsonl.gz, written by
+    daily_sync.py) into the store. Each input file becomes, per change_date month,
+      judgments_fulltext/pkg_year=Y/pkg_month=M/daily-<stem>.parquet
+    plus the three derived tables under the same name. Monthly data.parquet files are never
+    touched; judgments_latest picks the newest version by change_date, then ingested_at
+    (= the record's fetched_at). A file is rebuilt from its source when the removal list
+    changes or the extractor version has no derived tables for it yet. Returns files processed.
+    """
+    excluded_jids = excluded_jids or set()
+    digest = excluded_digest(excluded_jids)
+    done = 0
+    sources = sorted((sync_dir / "daily").glob("jlist-*.jsonl.gz")) if sync_dir else []
+    book = manifest.setdefault("daily", {})
+    for src in sources:
+        stem = src.name[: -len(".jsonl.gz")]
+        prev = book.get(src.name)
+
+        def outputs(month: str) -> dict[str, pathlib.Path]:
+            def path(table: str, versioned: bool) -> pathlib.Path:
+                base = parquet_dir / table
+                if versioned:
+                    base = base / f"extractor_version={extractor_version}"
+                return base / f"pkg_year={month[:4]}" / f"pkg_month={month}" / f"daily-{stem}.parquet"
+
+            return {
+                "ft": path("judgments_fulltext", False),
+                "j": path("judgments", True),
+                "e": path("citation_edges", True),
+                "s": path("statute_mentions", True),
+            }
+
+        unchanged = (
+            not force
+            and prev
+            and prev.get("size_bytes") == src.stat().st_size
+            and extractor_version in prev.get("derived", {})
+            and all(p.is_file() for m in prev.get("months", []) for p in outputs(m).values())
+        )
+        if unchanged and prev.get("excluded_digest") != digest:
+            # Removal list changed: rebuild only if this file holds one of the removed JIDs.
+            _load_excluded_table(con, excluded_jids)
+            files = [outputs(m)["ft"] for m in prev.get("months", [])]
+            hits = sum(
+                int(con.execute(
+                    f"SELECT COUNT(*) FROM read_parquet('{_sql_path(f)}', hive_partitioning=false) t JOIN _excluded x USING (jid)"
+                ).fetchone()[0])
+                for f in files
+            )
+            if hits == 0:
+                prev["excluded_digest"] = digest
+                if manifest_path is not None:
+                    save_manifest(manifest_path, manifest)
+                continue
+        elif unchanged:
+            continue
+
+        print(f"[Daily] {src.name} ...", flush=True)
+        stats = Counter()
+        samples: list[str] = []
+        by_month: dict[str, list[dict]] = {}
+        try:
+            lines = gzip.decompress(src.read_bytes()).decode("utf-8").splitlines()
+        except (OSError, EOFError, UnicodeDecodeError) as exc:
+            raise RuntimeError(f"{src.name}: unreadable ({type(exc).__name__}); Drive may still be syncing.") from exc
+        for n, line in enumerate(lines, start=1):
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+                jid = normalize_jid(rec.get("JID") or "")
+                change_date = str(rec.get("change_date") or "")
+                datetime.strptime(change_date, "%Y-%m-%d")
+                if len(jid.split(",")) != 6:
+                    raise ValueError("no 6-part JID")
+            except (ValueError, AttributeError, TypeError) as exc:
+                stats["invalid_records"] += 1
+                if len(samples) < 5:
+                    samples.append(f"line {n}: {type(exc).__name__}")
+                continue
+            if jid in excluded_jids:
+                stats["excluded_removed"] += 1
+                continue
+            stats["records"] += 1
+            month = change_date[:7].replace("-", "")
+            by_month.setdefault(month, []).append(
+                {
+                    "jid": jid,
+                    "source_pkg": stem,
+                    "change_date": change_date,
+                    "ingested_at": _utc_naive(rec.get("fetched_at")),
+                    "jfull": rec.get("JFULL") or "",
+                    "jpdf": rec.get("JPDF") or "",
+                    "raw_jyear": rec.get("JYEAR"),
+                    "raw_jcase": rec.get("JCASE"),
+                    "raw_jno": rec.get("JNO"),
+                    "raw_jdate": rec.get("JDATE"),
+                    "raw_jtitle": rec.get("JTITLE"),
+                    "_seq": n,
+                }
+            )
+        if stats["invalid_records"] and not allow_errors:
+            raise RuntimeError(f"{src.name}: {stats['invalid_records']} invalid record(s) {samples}. Re-run with --allow-errors to skip them.")
+
+        # Forget the old version of this source first, so an interruption forces a rebuild.
+        old_months = (prev or {}).get("months", [])
+        book.pop(src.name, None)
+        if manifest_path is not None:
+            save_manifest(manifest_path, manifest)
+        for m in old_months:
+            if m not in by_month:
+                for path in outputs(m).values():
+                    path.unlink(missing_ok=True)
+
+        derived_rows = Counter()
+        if temp_root is not None:
+            temp_root.mkdir(parents=True, exist_ok=True)
+        for month, rows in sorted(by_month.items()):
+            out = outputs(month)
+            out["ft"].parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="lexcite_daily_", dir=temp_root) as tmp:
+                nd = pathlib.Path(tmp) / "ft.ndjson"
+                nd.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+                ft_tmp = out["ft"].with_suffix(".parquet.tmp")
+                con.execute(
+                    f"""
+                    COPY (
+                        SELECT * EXCLUDE (_seq)
+                        FROM read_json('{_sql_path(nd)}', format='newline_delimited', columns={FULLTEXT_COLUMNS})
+                        QUALIFY ROW_NUMBER() OVER (PARTITION BY jid ORDER BY _seq DESC) = 1
+                        ORDER BY jid
+                    ) TO '{_sql_path(ft_tmp)}' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 10000)
+                    """
+                )
+                ft_tmp.replace(out["ft"])
+            counts, tmps = _derive_tables(con, out["ft"], out["j"], out["e"], out["s"], f"daily_{month}", temp_root)
+            for tmp_path, final in tmps:
+                tmp_path.replace(final)
+            derived_rows.update(counts)
+            stats["rows"] += int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{_sql_path(out['ft'])}')").fetchone()[0])
+
+        book[src.name] = {
+            "size_bytes": src.stat().st_size,
+            "source_pkg": stem,
+            "months": sorted(by_month),
+            "records": stats["records"],
+            "row_count": stats["rows"],
+            "excluded_removed": stats["excluded_removed"],
+            "invalid_records": stats["invalid_records"],
+            "excluded_digest": digest,
+            "derived": {extractor_version: {"judgments_rows": derived_rows["j"], "citation_edges_rows": derived_rows["e"],
+                                            "statute_mentions_rows": derived_rows["s"]}},
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        if manifest_path is not None:
+            save_manifest(manifest_path, manifest)
+        print(f"  -> {stats['rows']} rows in {len(by_month)} month(s), {stats['excluded_removed']} removed excluded", flush=True)
+        done += 1
+    return done
 
 
 def verify_parquet_store(
@@ -962,12 +1190,20 @@ def verify_parquet_store(
     ft_glob = _sql_path(parquet_dir / "judgments_fulltext" / "**" / "*.parquet")
     result: dict = {"extractor_version": extractor_version}
 
-    ft_by_month = dict(
+    ft_files = list((parquet_dir / "judgments_fulltext").glob("**/*.parquet"))
+    by_file = (
         con.execute(
-            f"SELECT CAST(pkg_month AS VARCHAR), COUNT(*) FROM read_parquet('{ft_glob}', hive_partitioning=true) GROUP BY 1"
+            f"SELECT CAST(pkg_month AS VARCHAR), parse_filename(filename), COUNT(*) "
+            f"FROM read_parquet('{ft_glob}', hive_partitioning=true, filename=true) GROUP BY 1, 2"
         ).fetchall()
+        if ft_files
+        else []
     )
-    result["fulltext_rows"] = int(sum(ft_by_month.values()))
+    # Monthly-package rows (data.parquet) are checked against Step 1; nightly files separately.
+    ft_by_month = {m: n for m, f, n in by_file if f == "data.parquet"}
+    daily_files = {f: n for _, f, n in by_file if f.startswith("daily-")}
+    result["fulltext_rows"] = int(sum(n for _, _, n in by_file))
+    result["daily_fulltext_rows"] = int(sum(daily_files.values()))
 
     # Per-month row counts must equal what Step 1 recorded in the manifest.
     if manifest is not None:
@@ -981,6 +1217,14 @@ def verify_parquet_store(
         result["parse_errors_total"] = sum(int(i.get("parse_errors", 0)) for i in manifest.get("step1", {}).values())
         result["missing_jid_total"] = sum(int(i.get("missing_jid", 0)) for i in manifest.get("step1", {}).values())
         result["invalid_records_total"] = sum(int(i.get("invalid_records", 0)) for i in manifest.get("step1", {}).values())
+        daily_book = manifest.get("daily", {})
+        result["invalid_records_total"] += sum(int(i.get("invalid_records", 0)) for i in daily_book.values())
+        expected_daily = sum(int(i.get("row_count", 0)) for i in daily_book.values())
+        if expected_daily != result["daily_fulltext_rows"]:
+            mismatches.append({"daily": True, "manifest": expected_daily, "parquet": result["daily_fulltext_rows"]})
+        result["daily_missing_derived"] = sorted(
+            name for name, info in daily_book.items() if extractor_version not in info.get("derived", {})
+        )
 
         # Step 2 completeness is checked here, before any early return, so a store whose
         # derived tables were never built cannot pass. A month counts as derived only when the
@@ -1075,6 +1319,8 @@ def _finish_verify(result: dict) -> dict:
     residue = {k: v for k, v in (result.get("removed_jids_present") or {}).items() if v}
     if residue:
         problems.append(f"removed judgments still present: {residue}")
+    if result.get("daily_missing_derived"):
+        problems.append(f"{len(result['daily_missing_derived'])} nightly file(s) without derived tables")
     if result.get("months_missing_step2"):
         problems.append(f"{len(result['months_missing_step2'])} month(s) without derived tables")
     if result.get("months_stale_step2"):
@@ -1336,7 +1582,19 @@ def main() -> int:
     parser.add_argument("--archive-dir", type=pathlib.Path, default=None, help="Directory containing monthly .rar/.7z/.zip files.")
     parser.add_argument("--parquet-dir", type=pathlib.Path, default=None, help="Output Parquet root directory (outside the repo).")
     parser.add_argument("--temp-dir", type=pathlib.Path, default=None, help="Scratch directory for extraction (default: system temp).")
-    parser.add_argument("--step", choices=["1", "2", "all"], default="all", help="Which conversion step(s) to run.")
+    parser.add_argument(
+        "--step",
+        choices=["1", "2", "daily", "all"],
+        default="all",
+        help="Which step(s) to run. all = monthly archives (1 and 2), then nightly sync files (daily).",
+    )
+    parser.add_argument(
+        "--sync-dir",
+        type=pathlib.Path,
+        default=None,
+        help="Nightly sync folder (default: <LEXCITE_ARCHIVE_DIR>/sync). Its tombstones/*.jsonl are always "
+        "added to the removal list; its daily/*.jsonl.gz are merged by --step daily/all.",
+    )
     parser.add_argument(
         "--max-hours",
         type=float,
@@ -1371,7 +1629,16 @@ def main() -> int:
     manifest_path = parquet_dir / "synced_rar_manifest.json"
     manifest = load_manifest(manifest_path)
     default_tombstones = parquet_dir / "tombstones.jsonl"
-    excluded = load_excluded_jids([default_tombstones, *args.exclude_jids_file], optional={default_tombstones})
+    sync_dir = args.sync_dir
+    if sync_dir is None:
+        try:
+            sync_dir = resolve_archive_dir(args.archive_dir) / "sync"
+        except RuntimeError:
+            sync_dir = None
+    sync_tombstones = sorted((sync_dir / "tombstones").glob("*.jsonl")) if sync_dir else []
+    excluded = load_excluded_jids(
+        [default_tombstones, *sync_tombstones, *args.exclude_jids_file], optional={default_tombstones}
+    )
     target_months = set(args.months)
 
     if args.step in ("1", "all") or args.list:
@@ -1463,6 +1730,19 @@ def main() -> int:
                 force=args.force, temp_root=args.temp_dir, manifest_path=manifest_path,
             ):
                 save_manifest(manifest_path, manifest)
+
+    # Nightly sync files go after the monthly archives (only when no month is left, and not when
+    # --months/--limit narrow an --step all run).
+    if args.step == "daily" or (args.step == "all" and not remaining and not target_months and args.limit <= 0):
+        if sync_dir is None or not (sync_dir / "daily").is_dir():
+            print(f"No nightly sync folder ({sync_dir}); skipping daily files.")
+        else:
+            n = ingest_daily(
+                con, sync_dir, parquet_dir, args.extractor_version, manifest,
+                excluded_jids=excluded, allow_errors=args.allow_errors, force=args.force,
+                temp_root=args.temp_dir, manifest_path=manifest_path,
+            )
+            print(f"Nightly sync files merged: {n}")
 
     if remaining:
         hours = (time.monotonic() - started) / 3600

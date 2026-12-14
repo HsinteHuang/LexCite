@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -6,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -366,6 +368,14 @@ class TestDuckDBEndToEnd(unittest.TestCase):
             materialize_latest(con, pq, "v1.0.0")
             build1 = manifest["step1"]["202609"]["build_id"]
 
+            # A removal list that does not touch this month only updates the digest:
+            # no rewrite, same build_id, so Step 2 is not redone.
+            mtime = (pq / "judgments_fulltext" / "pkg_year=2026" / "pkg_month=202609" / "data.parquet").stat().st_mtime_ns
+            self.assertTrue(run_step1_month(con, pkg, pq, manifest, excluded_jids={"KSDV,115,訴,1,20261201,1"}))
+            self.assertEqual(manifest["step1"]["202609"]["build_id"], build1)
+            self.assertEqual((pq / "judgments_fulltext" / "pkg_year=2026" / "pkg_month=202609" / "data.parquet").stat().st_mtime_ns, mtime)
+            self.assertFalse(run_step2_month(con, "2026", "202609", pq, "v1.0.0", manifest))
+
             # Removal list changes: verify now fails on derived + analysis residue.
             stats = verify_parquet_store(con, pq, "v1.0.0", manifest=manifest, excluded_jids={b})
             self.assertFalse(stats["ok"])
@@ -474,6 +484,70 @@ class TestDuckDBEndToEnd(unittest.TestCase):
             stats = verify_parquet_store(con, pq, "v1.0.0", manifest=manifest)
             self.assertEqual(stats["months_missing_step2"], ["202609"])
             con.close()
+
+    def _daily(self, path: pathlib.Path, rows: list[dict]) -> None:
+        import gzip
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(gzip.compress("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")))
+
+    def test_nightly_sync_files_merged(self):
+        # Item 17-2: daily_sync.py output -> daily-*.parquet next to the monthly files.
+        import build_parquet
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            arc, pq, sync = root / "archives", root / "parquet", root / "archives" / "sync"
+            arc.mkdir()
+            pq.mkdir()
+            old, gone, new = "TPSV,115,台上,1,20260902,1", "TPHV,115,上,7,20260905,1", "TPDV,115,訴,9,20261201,1"
+            self._zip(arc / "202609.zip", {f"{i}.json": json.dumps(_sample(j), ensure_ascii=False).encode() for i, j in enumerate((old, gone))})
+
+            def nightly(jid, text, date="2026-12-08"):
+                rec = _sample(jid, jfull=text)
+                rec.update({"JFULLTYPE": "text", "ATTACHMENTS": [], "change_date": date, "fetched_at": "2026-12-15T00:40:00+08:00"})
+                return rec
+
+            # The nightly file re-delivers `old` (changed later than the package) and a new judgment.
+            self._daily(sync / "daily" / "jlist-20261208-r1.jsonl.gz",
+                        [nightly(old, "主 文\r\n更正後內容。依民法第184條。"), nightly(new, "主 文\r\n駁回。")])
+            base = ["build_parquet.py", "--archive-dir", str(arc), "--parquet-dir", str(pq)]
+            with patch.object(sys, "argv", base + ["--materialize-latest", "--verify"]):
+                self.assertEqual(build_parquet.main(), 0)
+            daily_ft = pq / "judgments_fulltext" / "pkg_year=2026" / "pkg_month=202612" / "daily-jlist-20261208-r1.parquet"
+            self.assertTrue(daily_ft.is_file())
+            for table in ("judgments", "citation_edges", "statute_mentions"):
+                self.assertTrue((pq / table / "extractor_version=v1.0.0" / "pkg_year=2026" / "pkg_month=202612" / "daily-jlist-20261208-r1.parquet").is_file())
+
+            import duckdb  # type: ignore
+            latest = pq / "analysis" / "extractor_version=v1.0.0" / "judgments_latest.parquet"
+            rows = dict(duckdb.sql(f"SELECT jid, source_pkg FROM read_parquet('{latest.as_posix()}')").fetchall())
+            self.assertEqual(rows, {old: "jlist-20261208-r1", gone: "202609", new: "jlist-20261208-r1"})
+            manifest = json.loads((pq / "synced_rar_manifest.json").read_text(encoding="utf-8"))
+            info = manifest["daily"]["jlist-20261208-r1.jsonl.gz"]
+            self.assertEqual((info["row_count"], info["months"]), (2, ["202612"]))
+
+            # A tombstone from the nightly check removes the JID everywhere, daily files included.
+            (sync / "tombstones").mkdir()
+            (sync / "tombstones" / "20261216-r2.jsonl").write_text(
+                json.dumps({"jid": new, "source": "jdoc", "detected_at": "2026-12-16T00:50:00+08:00"}) + "\n", encoding="utf-8")
+            (sync / "tombstones" / "20261216-r3.jsonl").write_text(
+                json.dumps({"jid": gone, "source": "jdoc", "detected_at": "2026-12-16T00:51:00+08:00"}) + "\n", encoding="utf-8")
+            with patch.object(sys, "argv", base + ["--materialize-latest", "--verify"]):
+                self.assertEqual(build_parquet.main(), 0)
+            rows = dict(duckdb.sql(f"SELECT jid, source_pkg FROM read_parquet('{latest.as_posix()}')").fetchall())
+            self.assertEqual(rows, {old: "jlist-20261208-r1"})
+
+            # Re-run: nothing to do.
+            out = io.StringIO()
+            with patch.object(sys, "argv", base), redirect_stdout(out):
+                self.assertEqual(build_parquet.main(), 0)
+            self.assertIn("Nightly sync files merged: 0", out.getvalue())
+
+            # A corrupt line stops the merge unless --allow-errors.
+            self._daily(sync / "daily" / "jlist-20261209-r4.jsonl.gz", [{"JID": "bad"}])
+            with patch.object(sys, "argv", base + ["--step", "daily"]), self.assertRaises(RuntimeError):
+                build_parquet.main()
 
     def test_latest_version_follows_package_date(self):
         import duckdb  # type: ignore
