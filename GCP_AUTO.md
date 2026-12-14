@@ -9,7 +9,7 @@
 目前 LexCite 在 GCP 端部署了共用同一個 `Dockerfile` 的 Cloud Run Jobs：
 1. **`lexcite-opendata-sync`**：使用預設 `CMD ["python3", "opendata_sync.py"]`，由 Cloud Scheduler 每月 20 日 04:00 執行。
 2. **`lexcite-night-queue`**：覆寫 `--command python3 --args cloudrun_queue.py`，由 Cloud Scheduler 每日凌晨 02:00 執行。
-3. **`lexcite-jdoc-check`**：覆寫 `--command python3 --args -B,scripts/process_deletions.py,--check-cases`，由 GitHub Actions（`.github/workflows/check-jdoc-public.yml`）於每日 00:30 透過 WIF 觸發執行，檢查站內案件與引用是否仍公開（完整報告僅留存於 GCP Cloud Run 私有日誌，不印出於公開 Actions log）。
+3. **`lexcite-jdoc-check`**：覆寫 `--command python3 --args -B,scripts/process_deletions.py,--check-cases`，由 **Cloud Scheduler（`30 0 * * *`，`Asia/Taipei`）** 每日凌晨 00:30 準時觸發（亦保留 `.github/workflows/check-jdoc-public.yml` 供手動觸發），檢查站內案件與引用是否仍公開（完整報告僅留存於 GCP Cloud Run 私有日誌，不印出於公開 Actions log）。
 
 當 `Dockerfile`、`scripts/requirements.txt` 或 `scripts/*.py` 異動時，過去需手動進入 Cloud Shell 執行 `gcloud run jobs deploy --source .`，並在更新後手動清理 Artifact Registry 舊 digest 以維持在每月 **0.5 GB 免費額度**內。透過 GitHub 觸發自動化部署，即可比照 `.github/workflows/deploy-gas.yml` 的體驗，推送程式碼後自動完成映像檔更新與清理。
 
