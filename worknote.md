@@ -418,12 +418,24 @@ with tempfile.TemporaryDirectory() as tmp:
 
 #### [ ] 17. 實作 JList + JDoc 每日增量同步
 
-* **依據**：`Daily_Sync_Design.md` 第三、四節
+* **依據**：`Daily_Sync_Design.md` 第三、四節（2026-12-14 更新）
+* **使用者決定（2026-12-14）**：
+  * 排程用 **Cloud Scheduler**（每日 00:30 `Asia/Taipei`），取代原「GitHub Actions 排程」；GitHub Actions 只保留手動觸發。
+  * 資料存放選 **(b) Google Drive**：Cloud Run 不寫 Parquet，只寫入 Drive LexCite 資料夾下的 `sync/`，由本機併入（第 17-2 項）。
 * **修正方式**：
-  * 新增 Cloud Run Job（臺灣區域），由 GitHub Actions 排程每日 00:30 以 WIF 登入 GCP 後觸發（使用者決定，同第 16 項 D2）：Auth → JList（D-7）→ 逐筆 JDoc（節流、05:50 前停止並記錄續傳點）→ 寫入每日增量 → 更新 `jid_index`。
-  * 每日增量欄位 `source_pkg = jlist-YYYYMMDD`、新增 `change_date`；`judgments_latest` 改為 `change_date DESC, ingested_at DESC`（同步修改 `DuckDB_table.md`）。
-  * 帳密沿用 Secret Manager，**不得寫入 repo 或 log**。
-* **驗收標準**：先**試跑 3 晚**並回報：每日清單筆數、JDoc 平均回應時間、是否於 06:00 前完成、`JList` 是否回傳多日；試跑結果經使用者確認規模（全部或部分法院／案類）後再正式啟用。
+  * 新增 Cloud Run Job（`asia-east1`），由 Cloud Scheduler 觸發：Auth → JList（D-7，日期須支援 `YYYY-M-D`、可能多日）→ 逐筆 JDoc（節流、05:50 前停止，未完成者寫入 `sync/pending/pending.json`，隔晚優先處理）。
+  * 成功結果寫 `sync/daily/jlist-YYYYMMDD-<run_id>.jsonl.gz`；「查無資料」寫 `sync/tombstones/YYYYMMDD-<run_id>.jsonl`（不含裁判內容）；執行紀錄寫 `sync/sync_log/YYYYMMDD-<run_id>.json`。欄位規格見 `Daily_Sync_Design.md` 第四節（一）。
+  * **檔案寫入後不得修改**（`pending.json` 除外）。
+  * Drive 上傳沿用 `opendata_sync.py` 的 OAuth 寫法；帳密與 `GDRIVE_OAUTH_JSON` 存於 Secret Manager，**不得寫入 repo 或 log**。
+  * 更新 `jid_index`。
+* **驗收標準**：先**試跑 3 晚**並回報：每日清單筆數、JDoc 平均回應時間、是否於 06:00 前完成、`JList` 是否回傳多日、Drive 上三類檔案的實際檔名與大小；試跑結果經使用者確認規模後再正式啟用。
+* **處理回覆**：
+
+#### [ ] 17-2. 本機併入每日資料與撤除清單（Claude Code 實作）
+
+* **依據**：`Daily_Sync_Design.md` 第四節（二）、第五節。
+* **修正方式**：`build_parquet.py` 讀取 `<LEXCITE_ARCHIVE_DIR>/sync/daily/*.jsonl.gz`，寫入 `judgments_fulltext/pkg_year=/pkg_month=/daily-*.parquet`（依 `change_date` 年月，不覆蓋月包 `data.parquet`）並重建該月衍生表；`sync/tombstones/*.jsonl` 自動納入撤除清單。
+* **前置**：第 17 項試跑產生第一批真實檔案後開始，以實際檔案格式為準。
 * **處理回覆**：
 
 #### [ ] 18. 同步監控與通知
@@ -750,3 +762,19 @@ with tempfile.TemporaryDirectory() as tmp:
   * 輸出在 Google 雲端硬碟（`G:`），批次結束後等同步完成再關機。
   * 本批 `Removed judgments to exclude: 0`：`%LEXCITE_PARQUET_DIR%\tombstones.jsonl` 尚不存在。日後把撤除清單放進去再執行一次，程式會自動剔除（不必重新解壓），也會重建受影響月份的衍生表。
   * 全部完成後，回報驗證摘要與 `analysis\court_codes.csv` 中 `insufficient_evidence`／`static_conflict` 的代碼給使用者。
+
+---
+
+# 第四批：`deploy-cloudrun.yml` 複核（2026-12-14，`854f1fb`、`66189ae`，使用者同意由 Claude Code 複核）
+
+功能本身正確：push 後建置共用映像，更新 3 個 Cloud Run Job，以 WIF 登入、不使用長期金鑰。以下問題請實作者（agy）修正：
+
+| # | 嚴重度 | 問題 | 情境 | 修正要求 |
+| :---: | :---: | :--- | :--- | :--- |
+| W1 | 中 | 沒有 `concurrency` 設定 | 連續兩次 push 時兩個部署並行；若較早的 commit 建置較慢、較晚推送映像，`:latest` 會指向**較舊**的程式碼，3 個 Job 被更新成舊版 | 加 `concurrency: { group: deploy-cloudrun, cancel-in-progress: false }`，部署依序執行 |
+| W2 | 中 | 只用 `:latest` 標籤，且每次只保留 1 個映像 | 新映像有問題（例如 `process_deletions.py` 改壞）時沒有舊映像可回復，只能從舊 commit 重新建置；也看不出目前部署的是哪個 commit | 映像另加 `${{ github.sha }}` 標籤，`gcloud run jobs update` 改用該標籤；保留最近 5 個映像 |
+| W3 | 低 | 自動刪除本 workflow 的舊執行紀錄，只留 5 筆 | 部署歷程無法回溯（何時、哪個 commit 部署到 Cloud Run），出問題時難以對照 | 移除此步驟，改用 GitHub 的保留期限設定；若一定要清理，至少保留 30 筆 |
+| W4 | 低 | 觸發路徑 `scripts/**` 範圍過大 | 與映像無關的腳本（如 `build_parquet.py`，`76cc7b8`）也會觸發建置與 3 個 Job 更新 | `paths` 改列 Dockerfile 實際複製的檔案：`Dockerfile`、`scripts/requirements.txt`、`COPY` 列出的 8 支腳本、`src/data/cases/**` |
+
+* **不需修改**：權限 `id-token: write`／`actions: write` 符合用途；Job 執行中更新映像不影響正在執行的那次；清理步驟只在更新成功後執行，不會刪到 Job 仍在使用的映像。
+* **驗收標準**：W1～W4 修正後，以 `workflow_dispatch` 執行一次，回報 Artifact Registry 的映像標籤列表與 3 個 Job 目前的映像（含 commit SHA）。

@@ -38,24 +38,41 @@
 ## 三、每日流程
 
 ```text
-Cloud Run Job（asia-east1；由 GitHub Actions 排程每日 00:30 Asia/Taipei 以 WIF 登入 GCP 後 `gcloud run jobs execute` 觸發）
+Cloud Run Job（asia-east1；由 Cloud Scheduler 每日 00:30 Asia/Taipei 觸發）
   1. Auth → Token（失敗重試 3 次，間隔 1 分鐘）
   2. JList → 取得 D-7 異動清單 {date, list}
   3. 逐筆 JDoc（單執行緒＋每筆間隔，例如 0.5～1 秒；05:50 前未完成者記錄續傳點）
-     ├─ 成功 → 寫入每日增量（見第四節）
-     └─ 「查無資料」→ 寫入刪除清單（見第五節）
+     ├─ 成功 → 寫入 Drive `sync/daily/`（見第四節）
+     └─ 「查無資料」→ 寫入 Drive `sync/tombstones/`（見第五節）
   4. 更新 jid_index（含新 JID）
-  5. 寫入執行紀錄 sync_log：date、清單筆數、成功／刪除／失敗筆數、是否完成
+  5. 寫入執行紀錄 Drive `sync/sync_log/`：date、清單筆數、成功／刪除／失敗筆數、是否完成
   6. 未完成或失敗 → 發通知（見第六節）；隔晚優先續傳
 ```
 
-* **觸發方式（使用者決定，2026-12-13）**：排程放在 GitHub Actions，以 Workload Identity Federation 登入 GCP 後執行 Cloud Run Job，執行狀態集中在 GitHub 檢視；判決相關的完整 log 只留在 GCP（不公開）。GitHub 排程可能延遲，Job 本身須檢查服務時段並於 05:50 前停止。
+* **觸發方式（使用者決定，2026-12-14，取代 2026-12-13 的 GitHub Actions 排程）**：由 **Cloud Scheduler** 每日 00:30（`Asia/Taipei`）觸發 Cloud Run Job，與第 16 項 `lexcite-jdoc-check` 相同；GitHub Actions 只保留 `workflow_dispatch` 手動觸發。判決相關的完整 log 只留在 GCP（不公開）。Job 本身仍須檢查服務時段並於 05:50 前停止。
 * **在雲端執行**：家用網路上傳僅 2～3 Mbps，不適合；Cloud Run 位於臺灣區域（`asia-east1`）以避免境外 IP 連線問題（第三方實測曾有境外 IP 逾時情形，未經官方證實）。
-* **續傳**：同一晚未抓完的 JID 寫入待辦清單，隔晚在新清單之前優先處理；待辦清單需持久化（Drive 或 GCS）。
+* **續傳**：同一晚未抓完的 JID 寫入 Drive `sync/pending/pending.json`，隔晚在新清單之前優先處理。
 
 ---
 
 ## 四、資料寫入與版本規則
+
+### （一）雲端寫入 Google Drive（使用者決定，2026-12-14）
+
+Cloud Run 讀不到本機的 Parquet（`LEXCITE_PARQUET_DIR`），因此每日資料先寫入 Google Drive 的 LexCite 資料夾（`GDRIVE_FOLDER_ID`，本機即 `LEXCITE_ARCHIVE_DIR`），由 Google 雲端硬碟自動同步到本機，再由本機 `build_parquet.py` 併入 Parquet。**本機是 Parquet 唯一的寫入者**，雲端不直接寫 Parquet，避免兩邊同時改寫同一批檔案。
+
+| Drive 路徑（`LexCite/` 下） | 內容 | 寫入規則 |
+| :--- | :--- | :--- |
+| `sync/daily/jlist-YYYYMMDD-<run_id>.jsonl.gz` | 每筆 `JDoc` 成功結果一行。欄位比照月包：`JID`、`JYEAR`、`JCASE`、`JNO`、`JDATE`、`JTITLE`、`JFULL`（＝`JFULLX.JFULLCONTENT`）、`JPDF`（＝`JFULLX.JFULLPDF`）；另加 `JFULLTYPE`、`ATTACHMENTS`（只存網址）、`change_date`（`JList` 的 `date`，轉為 `YYYY-MM-DD`）、`fetched_at` | 每次執行寫新檔，**寫入後不再修改** |
+| `sync/tombstones/YYYYMMDD-<run_id>.jsonl` | 每行 `{"jid","source","detected_at"}`，`source` 為 `jdoc` 或 `delete-infor`；**不含裁判內容** | 同上 |
+| `sync/sync_log/YYYYMMDD-<run_id>.json` | 執行紀錄（見第六節） | 同上 |
+| `sync/pending/pending.json` | 續傳待辦清單 | 唯一可覆寫的檔案，只由 Cloud Run 寫入 |
+
+* **憑證**：沿用 `opendata_sync.py`／`build_jid_index.py` 的 Drive 上傳方式（OAuth，`GDRIVE_OAUTH_JSON` 存於 Secret Manager）。服務帳戶在個人「我的雲端硬碟」沒有儲存空間，不可改用服務帳戶寫入。
+* **檔案只增不改**：本機讀取時，雲端硬碟可能尚未同步完成；檔案寫入後不再修改，本機只需處理「新出現的檔案」，不會讀到改到一半的內容。
+* **容量**：每日約 3,000 筆、壓縮後約 10 MB 以內。
+
+### （二）本機併入 Parquet
 
 沿用 `DuckDB_table.md` 的 `judgments_fulltext` 結構，新增來源類型：
 
@@ -77,6 +94,8 @@ Cloud Run Job（asia-east1；由 GitHub Actions 排程每日 00:30 Asia/Taipei �
 | :--- | :--- | :--- |
 | 每日 `JDoc` | 回傳「查無資料，本裁判可能未公開或已從系統移除……」 | 加入刪除清單 |
 | 月包 | 類別 051 的 `Delete-Infor` 檔案 | 解析後加入刪除清單 |
+
+刪除清單統一寫入 Drive `sync/tombstones/`（雲端）；本機 `build_parquet.py` 每次執行時讀取全部檔案，從 Parquet 剔除（第 17-2 項）。
 
 刪除清單中的每個 `jid` 必須：
 
