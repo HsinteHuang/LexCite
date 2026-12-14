@@ -3,19 +3,32 @@ name: Deploy Cloud Run Jobs (asia-east1)
 on:
   push:
     branches: ["main"]
+    # Only files the Dockerfile copies into the image (keep in sync with its COPY lines).
     paths:
       - "Dockerfile"
-      - "scripts/**"
+      - ".github/workflows/deploy-cloudrun.yml"
+      - "scripts/requirements.txt"
+      - "scripts/opendata_sync.py"
+      - "scripts/process_gdrive_queue.py"
+      - "scripts/fetch_and_parse.py"
+      - "scripts/highlight_pdf.py"
+      - "scripts/cloudrun_queue.py"
+      - "scripts/build_jid_index.py"
+      - "scripts/resolve_citation_urls.py"
+      - "scripts/process_deletions.py"
+      - "scripts/daily_sync.py"
       - "src/data/cases/**"
-      - "!scripts/run_opendata_sync.bat"
-      - "!scripts/gdrive_queue.py"
-      - "!scripts/tests/**"
   workflow_dispatch:
+
+# W1: deployments run one at a time, in push order, so an older commit can never
+# overwrite a newer image on the jobs.
+concurrency:
+  group: deploy-cloudrun
+  cancel-in-progress: false
 
 permissions:
   contents: read
   id-token: write
-  actions: write
 
 env:
   PROJECT_ID: lexcite
@@ -44,14 +57,20 @@ jobs:
 
       - name: Build and push shared Cloud Run image
         run: |
-          IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}:latest"
-          docker build -t "$IMAGE" .
-          docker push "$IMAGE"
+          BASE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}"
+          docker build -t "$BASE:${{ github.sha }}" -t "$BASE:latest" .
+          docker push "$BASE:${{ github.sha }}"
+          docker push "$BASE:latest"
 
-      - name: Update all 3 Cloud Run Jobs to shared image
+      - name: Update all Cloud Run Jobs to this commit's image
         run: |
-          IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}:latest"
-          for JOB in lexcite-opendata-sync lexcite-night-queue lexcite-jdoc-check; do
+          # Deploy by commit SHA so each job shows exactly which commit it runs.
+          IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          for JOB in lexcite-opendata-sync lexcite-night-queue lexcite-jdoc-check lexcite-daily-sync; do
+            if ! gcloud run jobs describe "$JOB" --project="${{ env.PROJECT_ID }}" --region="${{ env.REGION }}" >/dev/null 2>&1; then
+              echo "::warning::Cloud Run Job $JOB does not exist yet; skipped (see GCP_AUTO.md section 7)."
+              continue
+            fi
             echo "Updating $JOB -> $IMAGE"
             gcloud run jobs update "$JOB" \
               --project="${{ env.PROJECT_ID }}" \
@@ -59,23 +78,12 @@ jobs:
               --image="$IMAGE"
           done
 
-      - name: Clean up old image digests (keep latest 1)
+      - name: Clean up old image digests (keep latest 3 for rollback)
         run: |
           FULL_IMAGE="${{ env.REPO_PATH }}/${{ env.IMAGE_NAME }}"
           OLD_DIGESTS=$(gcloud artifacts docker images list "$FULL_IMAGE" \
-            --include-tags --sort-by="~UPDATE_TIME" --format="value(version)" | tail -n +2)
+            --include-tags --sort-by="~UPDATE_TIME" --format="value(version)" | tail -n +4)
           for D in $OLD_DIGESTS; do
             echo "Deleting old digest: $D"
             gcloud artifacts docker images delete "${FULL_IMAGE}@${D}" --delete-tags --quiet || true
-          done
-
-      - name: Prune old workflow runs (keep latest 5 completed)
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          IDS=$(gh run list --repo "${{ github.repository }}" --workflow="deploy-cloudrun.yml" --status completed --limit 100 --json databaseId --jq '.[5:] | .[].databaseId')
-          for id in $IDS; do
-            echo "Deleting old workflow run $id"
-            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
           done

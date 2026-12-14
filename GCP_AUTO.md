@@ -9,6 +9,7 @@
 目前 LexCite 在 GCP 端部署了共用同一個 `Dockerfile` 的 Cloud Run Jobs：
 1. **`lexcite-opendata-sync`**：使用預設 `CMD ["python3", "opendata_sync.py"]`，由 Cloud Scheduler 每月 20 日 04:00 執行。
 2. **`lexcite-night-queue`**：覆寫 `--command python3 --args cloudrun_queue.py`，由 Cloud Scheduler 每日凌晨 02:00 執行。
+4. **`lexcite-daily-sync`**（第 17 項，2026-12-14 新增）：覆寫 `--command python3 --args -B,daily_sync.py`，由 Cloud Scheduler（`35 0 * * *`，`Asia/Taipei`）每日觸發，抓 `JList`＋`JDoc` 寫入 Drive `LexCite/sync/`。設定步驟見第七節。
 3. **`lexcite-jdoc-check`**：覆寫 `--command python3 --args -B,scripts/process_deletions.py,--check-cases`，由 **Cloud Scheduler（`30 0 * * *`，`Asia/Taipei`）** 每日凌晨 00:30 準時觸發（亦保留 `.github/workflows/check-jdoc-public.yml` 供手動觸發），檢查站內案件與引用是否仍公開（完整報告僅留存於 GCP Cloud Run 私有日誌，不印出於公開 Actions log）。
 
 當 `Dockerfile`、`scripts/requirements.txt` 或 `scripts/*.py` 異動時，過去需手動進入 Cloud Shell 執行 `gcloud run jobs deploy --source .`，並在更新後手動清理 Artifact Registry 舊 digest 以維持在每月 **0.5 GB 免費額度**內。透過 GitHub 觸發自動化部署，即可比照 `.github/workflows/deploy-gas.yml` 的體驗，推送程式碼後自動完成映像檔更新與清理。
@@ -128,3 +129,77 @@ gcloud run jobs deploy lexcite-jdoc-check \
   --max-retries=0 \
   --task-timeout=15m
 ```
+
+---
+
+## 七、`lexcite-daily-sync`（每日增量同步）與失敗告警：一次性 Cloud Shell 設定
+
+依據 `Daily_Sync_Design.md` 與 `worknote.md` 第 17、18 項。請在 Cloud Shell 依序執行；`<...>` 為需替換的值，**不要把帳密或 Email 寫進 repo**。
+
+```bash
+PROJECT_ID=lexcite
+REGION=asia-east1
+IMAGE=asia-east1-docker.pkg.dev/lexcite/cloud-run-source-deploy/lexcite-jdoc-check:latest
+
+# 0. 查現有設定，沿用同樣的 Secret 名稱與排程服務帳戶
+gcloud run jobs describe lexcite-opendata-sync --region="$REGION" --format="yaml(spec.template.spec.template.spec.containers[0].env)"
+gcloud scheduler jobs list --location="$REGION"
+gcloud scheduler jobs describe <lexcite-jdoc-check 的排程名稱> --location="$REGION" --format="value(httpTarget.oauthToken.serviceAccountEmail)"
+
+# 1. 建立 Job（沿用共用映像；帳密與 Drive 憑證來自 Secret Manager）
+gcloud run jobs create lexcite-daily-sync \
+  --project="$PROJECT_ID" --region="$REGION" --image="$IMAGE" \
+  --command="python3" --args="-B,daily_sync.py" \
+  --set-secrets="OPENDATA_USER=OPENDATA_USER:latest,OPENDATA_PWD=OPENDATA_PWD:latest,GDRIVE_OAUTH_JSON=GDRIVE_OAUTH_JSON:latest" \
+  --set-env-vars="GDRIVE_FOLDER_ID=<與 lexcite-opendata-sync 相同的值>" \
+  --max-retries=0 --task-timeout=6h --memory=1Gi
+#   若 GDRIVE_FOLDER_ID 在 lexcite-opendata-sync 是以 Secret 綁定，改放進 --set-secrets。
+
+# 2. 試跑（00:00～06:00 之間；只抓 20 筆，其餘留在 pending）
+gcloud run jobs execute lexcite-daily-sync --region="$REGION" --args="-B,daily_sync.py,--limit,20" --wait
+
+# 3. 排程：每日 00:35（與 00:30 的 lexcite-jdoc-check 錯開）
+gcloud scheduler jobs create http lexcite-daily-sync-trigger \
+  --location="$REGION" --schedule="35 0 * * *" --time-zone="Asia/Taipei" \
+  --uri="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${PROJECT_ID}/jobs/lexcite-daily-sync:run" \
+  --http-method=POST \
+  --oauth-service-account-email="<步驟 0 查到的排程服務帳戶>"
+```
+
+* **試跑 3 晚**（第 17 項驗收）：步驟 3 先不做，或建立後 `gcloud scheduler jobs pause lexcite-daily-sync-trigger`；三晚手動執行並回報 `SYNC_SUMMARY` 與 Drive `sync/` 下的檔名、大小，經使用者確認後再啟用排程。
+* **結束代碼**：`0` 全部完成；`1` Auth／JList 失敗；`2` JList 無資料；`3` 有 JID 留待隔晚（05:50 截止或 JDoc 錯誤）或連續 3 晚失敗而放棄（`sync_log` 列出 JID）。非 0 時 Cloud Run 將該次執行記為失敗，觸發下方告警。
+
+### 失敗告警（第 18 項，Email 通知）
+
+```bash
+# 4. 建立 Email 通知管道（Email 只在指令中輸入，不寫進 repo）
+gcloud beta monitoring channels create --display-name="LexCite 告警" --type=email \
+  --channel-labels=email_address=<你的 Email>
+gcloud beta monitoring channels list --format="value(name,displayName)"   # 記下 projects/.../notificationChannels/<ID>
+
+# 5. 告警政策：lexcite-daily-sync 或 lexcite-jdoc-check 任一次執行失敗即通知
+cat > /tmp/lexcite-job-failed.json <<'JSON'
+{
+  "displayName": "LexCite Cloud Run Job 執行失敗",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "failed execution",
+    "conditionThreshold": {
+      "filter": "resource.type = \"cloud_run_job\" AND metric.type = \"run.googleapis.com/job/completed_execution_count\" AND metric.labels.result = \"failed\" AND resource.labels.job_name = monitoring.regex.full_match(\"lexcite-(daily-sync|jdoc-check)\")",
+      "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM"}],
+      "comparison": "COMPARISON_GT",
+      "thresholdValue": 0,
+      "duration": "0s"
+    }
+  }],
+  "alertStrategy": {"autoClose": "86400s"},
+  "documentation": {"content": "查看 Cloud Run 執行紀錄的 SYNC_SUMMARY／SUMMARY 列，以及 Drive LexCite/sync/sync_log/。", "mimeType": "text/markdown"}
+}
+JSON
+gcloud alpha monitoring policies create --policy-from-file=/tmp/lexcite-job-failed.json \
+  --notification-channels="projects/${PROJECT_ID}/notificationChannels/<ID>"
+```
+
+* **連續 2 晚未成功**：每晚失敗都會各寄一封，連續兩封即代表連續兩晚未成功。**排程本身沒有觸發**（沒有任何執行紀錄）時上述政策不會發信，請在 Console「Monitoring → 快訊」另建一個「`completed_execution_count`（`job_name = lexcite-daily-sync`）資料缺漏」條件，期間設為可設定的最大值（至少 24 小時）。
+* **驗收**（第 18 項）：以錯誤帳密執行一次（例如暫時改用另一個 Secret 版本），確認收到 Email，回報截圖。
+

@@ -429,7 +429,14 @@ with tempfile.TemporaryDirectory() as tmp:
   * Drive 上傳沿用 `opendata_sync.py` 的 OAuth 寫法；帳密與 `GDRIVE_OAUTH_JSON` 存於 Secret Manager，**不得寫入 repo 或 log**。
   * 更新 `jid_index`。
 * **驗收標準**：先**試跑 3 晚**並回報：每日清單筆數、JDoc 平均回應時間、是否於 06:00 前完成、`JList` 是否回傳多日、Drive 上三類檔案的實際檔名與大小；試跑結果經使用者確認規模後再正式啟用。
-* **處理回覆**：
+* **處理回覆**：（2026-12-14，Claude Code 實作，使用者指示直接處理；待 Codex 複核）
+  * 新增 `scripts/daily_sync.py`：Auth（3 次、間隔 60 秒）→ JList（支援 `YYYY-M-D`、多日）→ 先處理 `pending.json` 再處理新清單（同一 JID 取較晚日期）→ JDoc（間隔 0.5 秒，05:50 截止）→ 寫入 Drive `sync/daily`／`sync/tombstones`／`sync/sync_log`（寫入後不改，重複檔名即報錯）與 `sync/pending/pending.json` → 更新 `jid_index/<年度>.txt.gz`。
+  * 每日檔欄位比照月包（`JFULL`＝`JFULLCONTENT`、`JPDF`＝`JFULLPDF`），另含 `JFULLTYPE`、`ATTACHMENTS`（網址）、`change_date`、`fetched_at`。墓碑檔只有 `jid`、`source`、`detected_at`。log 只印筆數。
+  * JDoc 錯誤留待隔晚重試，連續 3 晚失敗即放棄並在 `sync_log` 列出 JID。`--limit N` 供試跑；`--local-dir` 可寫入本機資料夾。
+  * `Dockerfile` 加入 `daily_sync.py`（並在根目錄另放一份 `process_deletions.py` 供 import）；`deploy-cloudrun.yml` 一併更新第 4 個 Job，Job 不存在時只警告略過。
+  * 測試 `scripts/tests/test_daily_sync.py` 9 項：日期與多日清單、Drive 目錄結構與欄位、05:50 截止與隔晚優先續傳、三晚失敗放棄、Auth／JList 失敗與空清單的結束代碼、服務時段、jid_index、`--limit`、檔案只寫一次。另以模擬映像目錄確認 import 正常。
+  * **尚待使用者在 Cloud Shell 執行**：`GCP_AUTO.md` 第七節（建立 Job、試跑、排程）。驗收的「試跑 3 晚」須在 Job 建立後進行。
+
 
 #### [ ] 17-2. 本機併入每日資料與撤除清單（Claude Code 實作）
 
@@ -448,7 +455,12 @@ with tempfile.TemporaryDirectory() as tmp:
   * 告警內容只含 Job 名稱、執行 ID、失敗原因分類，**不含 JID 以外的裁判內容**。
   * 月包發布後比對 JList 累計數與月包數量（可先以本機 `build_parquet.py --verify` 報告，差異過大時人工檢視）。
 * **驗收標準**：以模擬失敗（例如錯誤帳密）觸發一次告警，回報收到的 Email 截圖與告警政策設定。
-* **處理回覆**：
+* **處理回覆**：（2026-12-14，Claude Code）
+  * 程式端完成：`daily_sync.py` 結束代碼 `1` Auth／JList 失敗、`2` JList 無資料（即使仍有續傳工作）、`3` 有未完成或放棄的 JID；`sync_log` 寫入 Drive。
+  * 告警設定指令寫在 `GCP_AUTO.md` 第七節（Email 通知管道＋「Job 執行失敗」告警政策，涵蓋 `lexcite-daily-sync` 與 `lexcite-jdoc-check`）。「排程完全沒有觸發」的資料缺漏告警需在 Console 建立。
+  * 月包與 JList 累計數的比對留待第 17-2 項（本機併入後由 `build_parquet.py --verify` 報告）。
+  * **尚待使用者執行**告警設定與模擬失敗驗收。
+
 
 ---
 
@@ -627,7 +639,7 @@ with tempfile.TemporaryDirectory() as tmp:
 * `scripts/build_parquet.py`、`scripts/tests/test_build_parquet.py`（`9015dfe`，710 行）：DuckDB＋Parquet 轉換工具，屬 `DuckDB_table.md` 範圍，尚未開工作項目。
 * 建議另開第四批工作項目複核以上兩項。
 
-#### [ ] 16-1. 家事案件與 1996 年前判例的「未檢查」處理
+#### [x] 16-1. 家事案件與 1996 年前判例的「未檢查」處理
 
 * **依據**：使用者 2026-12-14 決定；第 16 項第二次複核「待使用者決定／已知限制」第 2 點。
 * **修正方式**：
@@ -635,7 +647,12 @@ with tempfile.TemporaryDirectory() as tmp:
   * 月包 `Delete-Infor` 處理時，對站內所有 `jid`（含家事案件與 1996 年前判例）比對；命中者依第 16 項流程處理（先回報，不自動 `--apply`）。
   * 在 `README.md` 或 `HANDOVER.md` 記載：站內家事案件引用（目前 `TPHV-111-家上更一-16`、`TPDV-107-家繼訴-81`）由使用者**每月**於 FJUD 人工確認仍公開。
 * **驗收標準**：測試涵蓋家事與 1996 年前 `jid` 被標為 `unchecked`、`Delete-Infor` 命中家事 `jid` 時列入刪除清單。
-* **處理回覆**：
+* **處理回覆**：（2026-12-14，Claude Code）
+  * `check_cases_via_jdoc()`：`skipped` 改為 `unchecked`（報告鍵 `unchecked_count`、`unchecked`），不計入公開；`--check-cases` 先印 `SUMMARY total= public= removed= error= unchecked=` 一行。
+  * 新增 `find_site_hits()`：`--delete-infor` 處理時列出命中站內案件或引用的 JID（含家事與 1996 年前），印 `SITE_HITS`／`HIT`；未加 `--apply` 而有命中時結束代碼為 2（先回報，不自動刪除）。
+  * `HANDOVER.md` 新增「每月人工檢查」：`TPHV-111-家上更一-16`（`TPHU,111,家上更一,16,20230118,1`）、`TPDV-107-家繼訴-81`（`TPDU,107,家繼訴,81,20200122,1`）。
+  * 測試：既有測試改驗 `unchecked` 與摘要列；新增 `test_delete_infor_hits_family_and_pre1996_site_jids`。
+
 
 ---
 ---
@@ -783,3 +800,12 @@ with tempfile.TemporaryDirectory() as tmp:
 
 * **不需修改**：權限 `id-token: write`／`actions: write` 符合用途；Job 執行中更新映像不影響正在執行的那次；清理步驟只在更新成功後執行，不會刪到 Job 仍在使用的映像。
 * **驗收標準**：W1～W4 修正後，以 `workflow_dispatch` 執行一次，回報 Artifact Registry 的映像標籤列表與 3 個 Job 目前的映像（含 commit SHA）。
+
+### `deploy-cloudrun.yml` 修正（2026-12-14，Claude Code 實作，使用者指示直接處理）
+
+* W1：加 `concurrency`（`deploy-cloudrun`，不取消進行中的部署），依序部署。
+* W2：映像同時標 `${{ github.sha }}` 與 `latest`，Job 以 SHA 標籤更新；保留最近 **3** 個映像（非原訂 5 個：Artifact Registry 免費額度 0.5 GB，各版本共用基底層，3 個足供回復）。
+* W3：移除刪除 workflow 紀錄的步驟與 `actions: write` 權限。
+* W4：`paths` 改列 Dockerfile 實際複製的檔案（含本檔與 `daily_sync.py`）。
+* 驗收（`workflow_dispatch` 後回報映像標籤與 Job 映像）待下次推送後確認。
+

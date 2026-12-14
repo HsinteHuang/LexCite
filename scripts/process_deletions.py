@@ -538,7 +538,9 @@ def check_cases_via_jdoc(
 ) -> dict:
     """
     Check public status of all 7 cases and their cited JIDs via JDoc API.
-    Skips pre-1996 judgments and family-court ('U') dockets outside JDoc's API scope.
+    Pre-1996 judgments and family-court ('U') dockets are outside JDoc's API scope: they are
+    reported as "unchecked" (never counted as public) and must be covered by Delete-Infor
+    matching and the monthly manual FJUD check (item 16-1).
     Enforces 00:00-06:00 CST service window unless `force=True`, and throttles
     requests by `throttle_seconds` (>= 0.5s in production).
     Never modifies or deletes any site files.
@@ -574,14 +576,14 @@ def check_cases_via_jdoc(
     public_list: list[dict] = []
     removed_list: list[dict] = []
     error_list: list[dict] = []
-    skipped_list: list[dict] = []
+    unchecked_list: list[dict] = []
     called_count = 0
 
     for item in items:
         jid = item["jid"]
         skip_reason = jdoc_skip_reason(jid)
         if skip_reason:
-            skipped_list.append({**item, "status": "skipped", "reason": skip_reason})
+            unchecked_list.append({**item, "status": "unchecked", "reason": skip_reason})
             continue
 
         if called_count > 0 and throttle_seconds > 0:
@@ -605,12 +607,34 @@ def check_cases_via_jdoc(
         "public_count": len(public_list),
         "removed_count": len(removed_list),
         "error_count": len(error_list),
-        "skipped_count": len(skipped_list),
+        "unchecked_count": len(unchecked_list),
         "removed": removed_list,
         "errors": error_list,
-        "skipped": skipped_list,
+        "unchecked": unchecked_list,
         "public": public_list,
     }
+
+
+def summary_line(report: dict) -> str:
+    """One log line with the four outcomes kept apart; unchecked is never folded into public."""
+    return (
+        f"SUMMARY total={report['total']} public={report['public_count']} removed={report['removed_count']} "
+        f"error={report['error_count']} unchecked={report['unchecked_count']}"
+    )
+
+
+def find_site_hits(records: list[DeletionRecord], cases_dir: pathlib.Path) -> list[dict]:
+    """
+    Site JIDs (cases and citations, including family-court and pre-1996 JIDs that JDoc
+    cannot check) that appear in a removal list such as Delete-Infor.
+    """
+    removed = {normalize_jid(r.jid): r for r in records}
+    hits = []
+    for item in collect_site_jids(cases_dir):
+        rec = removed.get(item["jid"])
+        if rec:
+            hits.append({**item, "source": rec.source, "detected_date": rec.detected_date})
+    return hits
 
 
 def main() -> int:
@@ -629,6 +653,7 @@ def main() -> int:
 
     if args.check_cases:
         report = check_cases_via_jdoc(args.cases_dir, force=args.force)
+        print(summary_line(report))
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if report["removed_count"] == 0 and report["error_count"] == 0 else 2
 
@@ -652,8 +677,13 @@ def main() -> int:
         log_path=args.log_path,
         apply=args.apply,
     )
+    hits = find_site_hits(records, args.cases_dir)
+    print(f"SITE_HITS {len(hits)} of {len(records)} removal record(s) match site cases/citations.")
+    for h in hits:
+        print(f"  HIT {h['role']} {h['jid']} ({h['source_file']}, {h['source']} {h['detected_date']})")
     print(json.dumps(results, ensure_ascii=False, indent=2))
-    return 0
+    # Site hits found without --apply: report first and exit non-zero so the run is noticed.
+    return 2 if hits and not args.apply else 0
 
 
 if __name__ == "__main__":

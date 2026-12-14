@@ -21,10 +21,12 @@ from process_deletions import (
     check_cases_via_jdoc,
     collect_site_jids,
     detect_jdoc_removal,
+    find_site_hits,
     parse_delete_infor_file,
     parse_delete_infor_text,
     redact_citation_references,
     remove_case_page_and_screenshots,
+    summary_line,
 )
 
 
@@ -350,11 +352,45 @@ class TestProcessDeletions(unittest.TestCase):
             self.assertEqual(rep["public_count"], 2)
             self.assertEqual(rep["removed_count"], 0)
             self.assertEqual(rep["error_count"], 0)
-            self.assertEqual(rep["skipped_count"], 2)
+            self.assertEqual(rep["unchecked_count"], 2)
+            self.assertEqual({x["status"] for x in rep["unchecked"]}, {"unchecked"})
+            self.assertEqual(
+                {x["reason"] for x in rep["unchecked"]},
+                {"pre_1996_not_in_jdoc", "family_court_unsupported_by_jdoc"},
+            )
+            self.assertEqual(summary_line(rep), "SUMMARY total=4 public=2 removed=0 error=0 unchecked=2")
             self.assertEqual(
                 set(called),
                 {"TPDM,114,訴,51,20260416,2", "TPSM,110,台上,183,20211215,1"},
             )
+
+    def test_delete_infor_hits_family_and_pre1996_site_jids(self):
+        # Item 16-1: JDoc cannot check these JIDs, so Delete-Infor matching must catch them.
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_dir = pathlib.Path(tmp) / "cases"
+            shots = pathlib.Path(tmp) / "shots"
+            cases_dir.mkdir()
+            fam, old = "TPHU,111,家上更一,16,20230118,1", "TPSM,76,台上,4986,19870730,1"
+            (cases_dir / "a.json").write_text(
+                json.dumps(
+                    {
+                        "slug": "a",
+                        "fjudId": "TPDM,114,訴,51,20260416,2",
+                        "citations": [
+                            {"id": "c_fam", "fjudId": fam, "summary": "x"},
+                            {"id": "c_old", "fjudId": old, "summary": "y"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            records = parse_delete_infor_text(f"{fam}\nTPDV,113,訴,1,20240101,1\n{old}\n", detected_date="2026-12-14")
+            hits = find_site_hits(records, cases_dir)
+            self.assertEqual({h["jid"] for h in hits}, {fam, old})
+            self.assertEqual({h["role"] for h in hits}, {"citation"})
+            results = apply_deletion_records(records, cases_dir, shots, apply=False)
+            fam_actions = next(r["actions"] for r in results if r["jid"] == fam)
+            self.assertIn("would_redact_citations_in:a.json", fam_actions)
 
 
 if __name__ == "__main__":
