@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText, Info } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
+import { AiReviewBadge } from "@/components/AiReviewBadge";
 import { getAllCases, getCaseBySlug } from "@/lib/cases";
 import { CitationGraph } from "@/components/CitationGraph";
 import { HighlightImageThumb } from "@/components/HighlightImageThumb";
@@ -99,12 +100,7 @@ export default async function CaseDetailPage({
                 案由：{judgment.cause}
               </span>
               <span className="text-slate-500">{judgment.rocDate}</span>
-              {judgment.slug === "TNHV-113-上-127-20260210-1" && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-amber-900">
-                  <Info aria-hidden="true" className="size-3.5" />
-                  AI整理未人工查證
-                </span>
-              )}
+              <AiReviewBadge />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
               {judgment.title}

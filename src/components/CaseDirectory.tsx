@@ -14,6 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import type { JudgmentCase } from "@/types/judgment";
+import { AiReviewBadge } from "./AiReviewBadge";
 
 type ParsedInput =
   | { kind: "valid_fjud"; fjudId: string; normalizedUrl: string }
@@ -495,6 +496,7 @@ export function CaseDirectory({ cases }: { cases: JudgmentCase[] }) {
                     <span className="text-xs text-slate-500">
                       {item.rocDate}
                     </span>
+                    <AiReviewBadge />
                   </div>
                   <Link
                     href={`/cases/${encodeURIComponent(item.slug)}`}
