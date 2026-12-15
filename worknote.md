@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 12620，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261216-0610`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前無執行中批次（2026-12-16 使用者關機前停止 PID 12620）；下次以同一指令重啟即可接續（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -925,4 +925,8 @@ with tempfile.TemporaryDirectory() as tmp:
 #### 第四批轉檔進度（2026-12-16 06:10，Claude Code）
 
 * PID 14924（01:44～06:10）達上限正常結束：處理 201412～201803，累計 267／369 月，剩 102 個月（201804～202609）。06:10 啟動 **PID 12620**（`batchlogs/batch-20261216-0610`）。預計再兩批完成，最後一批會自動併入每日同步檔、產生分析表並驗證。
+
+#### 轉檔暫停（2026-12-16，Claude Code）
+
+* 使用者準備關機，依指示停止 PID 12620（正在處理 201812 的 Step 2）。轉檔可中斷後接續：manifest 只記已完成的月份，下次以第 10 節同一指令重啟，會從未完成的月份繼續。
 
