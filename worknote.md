@@ -912,3 +912,13 @@ with tempfile.TemporaryDirectory() as tmp:
 * PID 28432（21:16～01:44）達 4.5 小時上限正常結束：處理 201008～201411，累計 227／369 月，剩 142 個月（201412～202609）。01:44 啟動 **PID 14924**（`batchlogs/batch-20261216-0144`）。
 * 第二晚同步（run `20261216-003445-3fdab0`）分段寫出已生效：00:54 寫 `-p01`、01:15 寫 `-p02`（JList 2026-12-08 與 12-09 各一檔），`pending.json` 同步更新。完整結果待 05:50 後的 `sync_log` 確認。
 
+#### 第二晚同步在 01:15 之後停止寫入（2026-12-16 02:30，Claude Code）
+
+* 以同步程式的 OAuth 憑證直接列 Drive `sync/`（唯讀）：最後寫入為 01:15（UTC 17:15）的 `-p02` 與 `pending.json`，之後一小時以上沒有新分段（應每 20 分鐘一段），也沒有 `sync_log`。
+* **推測原因**：`build_drive_service()` 未設逾時，httplib2 預設無限等待。分段上傳時連線卡住，程式不會報錯也不會結束，因此昨天加的「重新連線重試」也觸發不到。此推測尚待 Cloud Run 記錄證實。
+* **修正**：
+  1. `build_jid_index.build_drive_service()` 改用 `AuthorizedHttp(creds, http=httplib2.Http(timeout=120))`，每次網路操作最多等 120 秒，逾時拋錯後由 `DriveStore._retry` 重建連線重試。已用真實憑證驗證可正常列目錄。
+  2. `daily_sync.main()` 設 `socket.setdefaulttimeout(180)` 作為第二道保護（OAuth 更新等未自帶逾時的連線）。
+* **今晚影響**：01:15 之前的兩段資料與 `pending.json` 已安全寫入；若程式持續卡住，Cloud Run 會在 06:30（工作逾時 6 小時）終止，預期會收到一封告警信。未完成項目都在 `pending.json`，明晚接續。
+* 其他使用 `build_drive_service()` 的程式（`resolve_citation_urls.py`）同樣受益，行為不變。
+

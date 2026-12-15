@@ -124,11 +124,21 @@ def encode_gz_jids(jids: set[str]) -> bytes:
 # ---------- Google Drive helpers ----------
 
 
-def build_drive_service():
+DRIVE_HTTP_TIMEOUT = 120  # seconds per socket operation
+
+
+def build_drive_service(timeout: float = DRIVE_HTTP_TIMEOUT):
+    """
+    Drive v3 client with a socket timeout. Without one, httplib2 waits forever on a stalled
+    connection: on 2026-12-16 the nightly sync stopped writing after 01:15 and never ended.
+    """
+    import httplib2
+    from google_auth_httplib2 import AuthorizedHttp
     from googleapiclient.discovery import build
 
     creds = get_gdrive_credentials()
-    return build("drive", "v3", credentials=creds, cache_discovery=False)
+    http = AuthorizedHttp(creds, http=httplib2.Http(timeout=timeout))
+    return build("drive", "v3", http=http, cache_discovery=False)
 
 
 def list_drive_archives(drive_service, folder_id: str) -> list[dict]:

@@ -459,6 +459,11 @@ def main(argv: list[str] | None = None) -> int:
     from opendata_sync import load_local_env
 
     load_local_env()
+    # Second guard: any socket opened without its own timeout (Drive, OAuth refresh) gives up
+    # after 3 minutes instead of hanging the whole night.
+    import socket
+
+    socket.setdefaulttimeout(180)
     parser = argparse.ArgumentParser(description="LexCite nightly JList + JDoc sync to Google Drive.")
     parser.add_argument("--local-dir", type=pathlib.Path, help="Write to this directory instead of Google Drive (dry runs).")
     parser.add_argument("--stop-at", default="05:50", help="Stop starting new JDoc calls at this CST time (default 05:50).")
