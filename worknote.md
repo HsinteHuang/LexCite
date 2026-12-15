@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 18084，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261215-0619`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 28432，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261215-2116`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -890,4 +890,11 @@ with tempfile.TemporaryDirectory() as tmp:
 * **推測**：`daily_sync.py` 原本把整晚結果放在記憶體，最後才一次寫出。若最後寫出時出錯（Drive 上傳），或約 4,600 筆全文超過 1Gi 記憶體，整晚成果都會遺失。
 * **修正**：改為每 500 筆或每 20 分鐘寫一個分段檔 `jlist-YYYYMMDD-<run_id>-pNN.jsonl.gz`（撤除清單同理），同時更新 `pending.json`（重試項目＋尚未處理項目）。中途被終止最多損失一段，下一晚會重抓。`build_parquet.py` 的 `ingest_daily()` 依檔名逐檔併入，不需修改。測試 `test_checkpoint_survives_crash`。
 * **另一件事（轉檔）**：06:18 Google 雲端硬碟程式自行卸載再掛載，第三批（PID 12808）因記錄檔寫在 G: 上而中斷，manifest 完好（164／369 月，最後 200908），無殘留暫存檔。06:19 重新啟動 **PID 18084**，記錄檔改放本機暫存區 `batchlogs/batch-20261215-0619`，從 200909 繼續。
+
+#### 第四批轉檔進度（2026-12-15 21:16，Claude Code）
+
+* PID 18084（06:19 起）處理 200909～201007 共 11 個月後，電腦於 07:31 進入睡眠、21:14 喚醒。`time.monotonic()` 在 Windows 包含睡眠時間，醒來即超過 4.5 小時上限，於月份之間正常結束，無資料受損。累計 175／369 月，剩 194 個月（201008～202609）。
+* 21:16 啟動 **PID 28432**（記錄檔 `batchlogs/batch-20261215-2116`）。
+* Claude Code 的背景監看因系統記憶體不足被自動終止（非批次問題），目前未重新啟動監看；以手動檢查記錄檔代替。
+* **建議**：批次執行期間請關閉電腦自動睡眠，或接上電源並設定「永不睡眠」，否則每次睡眠都會中止批次。
 
