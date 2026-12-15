@@ -783,10 +783,12 @@ with tempfile.TemporaryDirectory() as tmp:
   * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前無執行中批次（2026-12-16 使用者關機前停止 PID 12620）；下次以同一指令重啟即可接續（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
-  $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
-  $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUNBUFFERED='1'
-  Start-Process python -ArgumentList '-B','scripts\build_parquet.py','--step','all','--max-hours','4.5','--materialize-latest','--verify' -RedirectStandardOutput "$pq\logs\batch-$s.out.log" -RedirectStandardError "$pq\logs\batch-$s.err.log" -WindowStyle Hidden -PassThru
+  $log="$env:LOCALAPPDATA\LexCite-batchlogs"; New-Item -ItemType Directory -Force $log | Out-Null
+  $s=Get-Date -Format 'yyyyMMdd-HHmm'; $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUNBUFFERED='1'
+  Start-Process python -ArgumentList '-B','scripts\build_parquet.py','--step','all','--max-hours','4.5','--materialize-latest','--verify' -RedirectStandardOutput "$log\batch-$s.out.log" -RedirectStandardError "$log\batch-$s.err.log" -WindowStyle Hidden -PassThru
   ```
+* **記錄檔位置**：2026-12-16 起改放本機 `%LOCALAPPDATA%\LexCite-batchlogs`（不放 G:，G: 重新掛載時會連帶中斷批次）。看進度：`Get-Content "$env:LOCALAPPDATA\LexCite-batchlogs\batch-*.out.log" -Tail 1`；最後一行出現 `Batch time budget reached` 表示該批結束，再執行一次上面的指令。
+* **開機接續**：先確認 `G:\我的雲端硬碟\LexCite` 可存取，再執行上面的指令；manifest 只記已完成的月份，中斷的月份會重做。批次期間電腦不可睡眠（`time.monotonic()` 含睡眠時間，醒來即超過上限而結束）。
 * **注意**：
   * 一次只能跑一個批次。啟動前確認前一批的程序已結束，同時跑兩批會搶寫 manifest。
   * 輸出在 Google 雲端硬碟（`G:`），批次結束後等同步完成再關機。
