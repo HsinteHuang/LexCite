@@ -898,3 +898,12 @@ with tempfile.TemporaryDirectory() as tmp:
 * Claude Code 的背景監看因系統記憶體不足被自動終止（非批次問題），目前未重新啟動監看；以手動檢查記錄檔代替。
 * **建議**：批次執行期間請關閉電腦自動睡眠，或接上電源並設定「永不睡眠」，否則每次睡眠都會中止批次。
 
+#### 首晚同步失敗原因確認（2026-12-15 21:30，Claude Code）
+
+* 使用者提供 Cloud Run 記錄：`daily_sync.py` 第 358 行 `store.create(... jlist-...jsonl.gz ...)` 拋出 `BrokenPipeError: [Errno 32] Broken pipe`。
+* **原因**：開始時讀 `pending.json` 建立的 Drive 連線，在約 5 小時的 JDoc 作業期間閒置被對方關閉；最後一次上傳寫入失效的連線即失敗，且沒有重試，整晚結果遺失。
+* **修正**（兩層）：
+  1. `fea93a3`：每 500 筆或每 20 分鐘分段寫出（縮短閒置、減少單次損失）。
+  2. 本次：`DriveStore` 的讀、寫、列目錄遇到任何錯誤時，重建 Drive 用戶端並重試（最多 4 次，間隔 10／20／30 秒）。`create` 重試前重新列目錄，若前一次其實已寫入就視為完成，不產生重複檔，也不誤報「已存在」。測試 `DriveStoreRetryTests`（斷線後重試成功、回應遺失不重複、重試用盡才拋錯）。
+* 部署後今晚 00:30 為第一次完整驗證；驗收看 `sync/sync_log/` 的 `parts`、`succeeded`、`pending_out`。
+

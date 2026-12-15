@@ -245,3 +245,62 @@ class TestDailySync(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DriveStoreRetryTests(unittest.TestCase):
+    """2026-12-15 night: BrokenPipeError on the first upload after hours of JDoc work."""
+
+    def _store(self, fail_plan):
+        from unittest.mock import patch
+
+        from daily_sync import DriveStore
+
+        drive = {}  # name -> bytes: what really reached "Drive"
+        calls = {"upload": 0, "factory": 0}
+
+        def factory():
+            calls["factory"] += 1
+            return object()
+
+        def upsert(_svc, _folder, listing, name, content, _mime):
+            calls["upload"] += 1
+            mode = fail_plan.pop(0) if fail_plan else "ok"
+            if mode == "lost_reply":  # written, but the reply never arrived
+                drive[name] = content
+                raise ConnectionResetError("reset")
+            if mode == "broken":
+                raise BrokenPipeError(32, "Broken pipe")
+            drive[name] = content
+            listing[name] = name
+            return name
+
+        patches = [
+            patch("build_jid_index.ensure_drive_subfolder", lambda _s, parent, part: f"{parent}/{part}"),
+            patch("build_jid_index.list_drive_index_files", lambda _s, _f: {n: n for n in drive}),
+            patch("build_jid_index.upsert_drive_bytes", upsert),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        store = DriveStore("ROOT", service=object(), service_factory=factory, sleep_fn=lambda _s: None)
+        return store, drive, calls
+
+    def test_broken_pipe_reconnects_and_uploads(self):
+        store, drive, calls = self._store(["broken"])
+        store.create("sync/daily", "a.jsonl.gz", b"x")
+        self.assertEqual(drive, {"a.jsonl.gz": b"x"})
+        self.assertEqual((calls["upload"], calls["factory"]), (2, 1))
+
+    def test_lost_reply_does_not_duplicate_or_raise(self):
+        store, drive, calls = self._store(["lost_reply"])
+        store.create("sync/daily", "a.jsonl.gz", b"x")  # must not raise FileExistsError
+        self.assertEqual((drive, calls["upload"]), ({"a.jsonl.gz": b"x"}, 1))
+        with self.assertRaises(FileExistsError):  # write-once still holds for a real second create
+            store.create("sync/daily", "a.jsonl.gz", b"y")
+
+    def test_gives_up_after_retries(self):
+        store, drive, _ = self._store(["broken"] * 4)
+        with self.assertRaises(BrokenPipeError):
+            store.put("sync/pending", "pending.json", b"[]")
+        self.assertEqual(drive, {})
+

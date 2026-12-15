@@ -96,13 +96,36 @@ class LocalStore:
 class DriveStore:
     """Google Drive store under GDRIVE_FOLDER_ID (OAuth, same credentials as opendata_sync.py)."""
 
-    def __init__(self, folder_id: str, service=None):
+    RETRIES = 4
+    RETRY_WAIT = 10.0
+
+    def __init__(self, folder_id: str, service=None, service_factory=None, sleep_fn=time.sleep):
         from build_jid_index import build_drive_service
 
-        self.service = service or build_drive_service()
+        self._factory = service_factory or build_drive_service
+        self.service = service or self._factory()
         self.folder_id = folder_id
         self._folders: dict[str, str] = {}
         self._files: dict[str, dict[str, str]] = {}
+        self._sleep = sleep_fn
+
+    def _retry(self, what: str, fn, subdir: str | None = None):
+        """
+        Run one Drive call; on a network error rebuild the client and try again.
+        2026-12-15: after ~5 hours of JDoc work the first upload hit a stale connection
+        (BrokenPipeError) and the whole night's results were lost.
+        """
+        for attempt in range(1, self.RETRIES + 1):
+            try:
+                return fn()
+            except Exception as exc:  # noqa: BLE001 - network and API errors alike
+                if attempt == self.RETRIES:
+                    raise
+                print(f"[Drive] {what} failed ({type(exc).__name__}); retry {attempt}/{self.RETRIES - 1}", file=sys.stderr, flush=True)
+                self._sleep(self.RETRY_WAIT * attempt)
+                self.service = self._factory()
+                if subdir is not None:
+                    self._files.pop(subdir, None)  # re-list: the failed call may have gone through
 
     def _folder(self, subdir: str) -> str:
         from build_jid_index import ensure_drive_subfolder
@@ -124,21 +147,36 @@ class DriveStore:
     def create(self, subdir: str, name: str, content: bytes) -> None:
         from build_jid_index import upsert_drive_bytes
 
-        listing = self._listing(subdir)
-        if name in listing:
+        if name in self._retry(f"list {subdir}", lambda: self._listing(subdir), subdir):
             raise FileExistsError(f"{subdir}/{name} already exists; sync files are write-once.")
-        upsert_drive_bytes(self.service, self._folder(subdir), listing, name, content, "application/octet-stream")
+        tries = {"n": 0}
+
+        def upload():
+            tries["n"] += 1
+            listing = self._listing(subdir)
+            if tries["n"] > 1 and name in listing:
+                return  # an earlier attempt did reach Drive
+            upsert_drive_bytes(self.service, self._folder(subdir), listing, name, content, "application/octet-stream")
+
+        self._retry(f"create {subdir}/{name}", upload, subdir)
 
     def read(self, subdir: str, name: str) -> bytes | None:
         from build_jid_index import download_drive_bytes
 
-        file_id = self._listing(subdir).get(name)
-        return download_drive_bytes(self.service, file_id) if file_id else None
+        def get():
+            file_id = self._listing(subdir).get(name)
+            return download_drive_bytes(self.service, file_id) if file_id else None
+
+        return self._retry(f"read {subdir}/{name}", get, subdir)
 
     def put(self, subdir: str, name: str, content: bytes) -> None:
         from build_jid_index import upsert_drive_bytes
 
-        upsert_drive_bytes(self.service, self._folder(subdir), self._listing(subdir), name, content, "application/octet-stream")
+        self._retry(
+            f"put {subdir}/{name}",
+            lambda: upsert_drive_bytes(self.service, self._folder(subdir), self._listing(subdir), name, content, "application/octet-stream"),
+            subdir,
+        )
 
 
 # ---------- API ----------
