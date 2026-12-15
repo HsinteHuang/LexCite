@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 14924，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261216-0144`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 12620，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261216-0610`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -921,4 +921,8 @@ with tempfile.TemporaryDirectory() as tmp:
   2. `daily_sync.main()` 設 `socket.setdefaulttimeout(180)` 作為第二道保護（OAuth 更新等未自帶逾時的連線）。
 * **今晚影響**：01:15 之前的兩段資料與 `pending.json` 已安全寫入；若程式持續卡住，Cloud Run 會在 06:30（工作逾時 6 小時）終止，預期會收到一封告警信。未完成項目都在 `pending.json`，明晚接續。
 * 其他使用 `build_drive_service()` 的程式（`resolve_citation_urls.py`）同樣受益，行為不變。
+
+#### 第四批轉檔進度（2026-12-16 06:10，Claude Code）
+
+* PID 14924（01:44～06:10）達上限正常結束：處理 201412～201803，累計 267／369 月，剩 102 個月（201804～202609）。06:10 啟動 **PID 12620**（`batchlogs/batch-20261216-0610`）。預計再兩批完成，最後一批會自動併入每日同步檔、產生分析表並驗證。
 
