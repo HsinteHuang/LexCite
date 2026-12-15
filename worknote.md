@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 28432，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261215-2116`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 14924，記錄檔改放本機 `%LOCALAPPDATA%\Temp\claude\s\517661410727\scratchpad\batchlogs\batch-20261216-0144`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $pq=[Environment]::GetEnvironmentVariable('LEXCITE_PARQUET_DIR','User'); $s=Get-Date -Format 'yyyyMMdd-HHmm'
@@ -906,4 +906,9 @@ with tempfile.TemporaryDirectory() as tmp:
   1. `fea93a3`：每 500 筆或每 20 分鐘分段寫出（縮短閒置、減少單次損失）。
   2. 本次：`DriveStore` 的讀、寫、列目錄遇到任何錯誤時，重建 Drive 用戶端並重試（最多 4 次，間隔 10／20／30 秒）。`create` 重試前重新列目錄，若前一次其實已寫入就視為完成，不產生重複檔，也不誤報「已存在」。測試 `DriveStoreRetryTests`（斷線後重試成功、回應遺失不重複、重試用盡才拋錯）。
 * 部署後今晚 00:30 為第一次完整驗證；驗收看 `sync/sync_log/` 的 `parts`、`succeeded`、`pending_out`。
+
+#### 第四批轉檔進度與第二晚同步（2026-12-16 01:45，Claude Code）
+
+* PID 28432（21:16～01:44）達 4.5 小時上限正常結束：處理 201008～201411，累計 227／369 月，剩 142 個月（201412～202609）。01:44 啟動 **PID 14924**（`batchlogs/batch-20261216-0144`）。
+* 第二晚同步（run `20261216-003445-3fdab0`）分段寫出已生效：00:54 寫 `-p01`、01:15 寫 `-p02`（JList 2026-12-08 與 12-09 各一檔），`pending.json` 同步更新。完整結果待 05:50 後的 `sync_log` 確認。
 
