@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前無執行中批次（2026-12-16 使用者關機前停止 PID 12620）；下次以同一指令重啟即可接續（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 5528，記錄檔 `%LOCALAPPDATA%\LexCite-batchlogs\batch-20261216-2249`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $log="$env:LOCALAPPDATA\LexCite-batchlogs"; New-Item -ItemType Directory -Force $log | Out-Null
@@ -931,4 +931,8 @@ with tempfile.TemporaryDirectory() as tmp:
 #### 轉檔暫停（2026-12-16，Claude Code）
 
 * 使用者準備關機，依指示停止 PID 12620（正在處理 201812 的 Step 2）。轉檔可中斷後接續：manifest 只記已完成的月份，下次以第 10 節同一指令重啟，會從未完成的月份繼續。
+
+#### 第四批轉檔接續（2026-12-16 22:49，Claude Code）
+
+* 開機後接續：manifest 為 276／369 月（最後 201812），22:49 啟動 **PID 5528**（`%LOCALAPPDATA%\LexCite-batchlogs\batch-20261216-2249`），從 201901 開始，剩 93 個月。
 
