@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 5528，記錄檔 `%LOCALAPPDATA%\LexCite-batchlogs\batch-20261216-2249`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 4044，記錄檔 `%LOCALAPPDATA%\LexCite-batchlogs\batch-20261217-0313`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $log="$env:LOCALAPPDATA\LexCite-batchlogs"; New-Item -ItemType Directory -Force $log | Out-Null
@@ -941,3 +941,8 @@ with tempfile.TemporaryDirectory() as tmp:
 * 12-17 00:31 進度回報：202002 已完成（290／369），正在處理 202003，運作正常。每日同步排程 00:30 已開始，早上用 Drive API 驗證。
 * 12-17 02:38 進度回報：轉檔已完成 202111（311／369），正在處理 202112，運作正常。
 * **每日同步異常（12-17 02:38）**：用 Drive API 列出 `sync/`，今晚（00:30 排程）到現在**沒有任何新檔案**（沒有 `-pNN` 分段、tombstones、`pending.json` 更新、`sync_log`）；昨晚同一時段 00:54 就有 p01。檢查腳本可正常列出 12-16 的檔案，所以不是查詢問題。程式面已確認：`ff04906` 部署成功、映像依賴含 httplib2／google-auth-httplib2、司法院 API 呼叫都有逾時。本機沒有 gcloud，無法判斷是排程沒觸發、工作啟動即失敗，還是卡在第一次寫出前。未從本機以同一帳號登入司法院 API 測試，以免使雲端工作的 token 失效。需要使用者提供今晚的 Cloud Run 記錄（或確認是否收到失敗告警信）。06:15 再查一次。
+
+#### 第五批轉檔（2026-12-17 03:13，Claude Code）
+
+* PID 5528 於 03:13 用完 4.4 小時預算正常結束：317／369 月，剩 52 個月（202206～202609）。
+* 03:13 啟動 **PID 4044**（`%LOCALAPPDATA%\LexCite-batchlogs\batch-20261217-0313`），已開始處理 202206。依每月約 6 分鐘估計，這批可能無法全部轉完，需要再一批；最後一批會自動合併每日同步檔、產生分析表並驗證。
