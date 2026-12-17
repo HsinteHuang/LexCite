@@ -985,3 +985,4 @@ with tempfile.TemporaryDirectory() as tmp:
 * 使用者告知：每日同步因為限額已暫停。12-17 當晚沒有產出應與此有關（使用者說明：GCP 限額）。第 17 項三晚驗收與 `ff04906` 逾時修正的驗證，順延到恢復同步之後。Claude 已取消 01:05 的同步檢查。
 * **用量估算（Claude，12-18）**：`lexcite-jdoc-check` 設定為 1 vCPU、1 GiB、task timeout 6 小時；Cloud Run jobs 依配置計費，等待 API 回應或 throttle 的時間也算。跑滿一晚約 21,600 vCPU 秒（約 US$0.43，依 Jobs 牌價 $0.000018／vCPU 秒、$0.000002／GiB 秒）。GCP 免費層文件寫 Cloud Run 每月 180,000 vCPU 秒（是否適用 jobs，官方頁面寫法不一致），約 8 晚就用完；12-16 卡住的那次也跑滿到逾時。另外兩個工作也共用額度。
 * 恢復前建議（待使用者決定）：縮短每晚同步時間（`--stop-at` 例如 02:00，約 1.5 小時，一個月約 16 萬 vCPU 秒），task timeout 同步縮短（例如 2 小時），避免卡住時跑滿 6 小時；需要時用 `--limit` 控制每晚抓取量。
+* 12-18 01:00 進度回報：分析表 judgments_latest（733 MB，00:28）、citation_edges_latest（80 MB，00:29）已完成，statute_mentions_latest 寫入中；PID 22304 持續運作（約 15 GB）。之後是驗證。
