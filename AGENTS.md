@@ -10,6 +10,7 @@
 
 1. **個資與法人名稱去識別化（絕對強制）**
    * **範圍**：所有**自然人**（當事人、承受訴訟／繼承人、證人、律師、關係人）與**法人**（銀行、公司、事務所、基金會、協會等）名稱，以及身分證號、帳號、門牌等資訊。
+   * **不遮罩**：法官、檢察官、書記官等依職務列名之公務員姓名不必遮罩（判決本即公開列名；2026-12-17 使用者決定）。
    * **JSON 文字**：`overview`、`issues`、`arguments`、`reasoning`、`citations[].summary`、`citations[].occurrences[].excerpt` 內不得留存未遮罩的自然人或法人全名，一律遮罩中間字元為 `○`（如 `李○輝`、`中○○○○○行`）。
    * **PyMuPDF 截圖**：一律使用 [`scripts/highlight_pdf.py`](scripts/highlight_pdf.py)。該腳本於 `redact_names=None` 時已預設自動呼叫 `extract_redact_names_from_doc(doc)` 抽取並遮罩；若判決內文出現簡稱或未自動抓到的銀行／公司／證人名稱，**必須額外傳入 `redact_names=[...]` 補充合併遮罩**，產圖後並應抽樣開圖確認無漏遮。
 2. **判決理由出處限定**
