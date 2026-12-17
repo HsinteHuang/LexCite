@@ -780,7 +780,7 @@ with tempfile.TemporaryDirectory() as tmp:
   * 出現 `Verify summary` 且 `"ok": true`：全部完成。
   * `.err.log` 有 `RuntimeError`／`VERIFY FAILED`：停下，不要加 `--allow-errors` 重跑，回報使用者。
   * 程序是否還在跑：`Get-Process -Id <PID>`。
-  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 4044，記錄檔 `%LOCALAPPDATA%\LexCite-batchlogs\batch-20261217-0313`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
+  * **記錄檔超過 15 分鐘沒有新輸出**（一個月包通常幾分鐘）：視為卡住，停止該程序並回報使用者，不要直接重跑（2026-12-15 曾因正規表示式回溯卡在 200204）。目前批次：PID 22304，記錄檔 `%LOCALAPPDATA%\LexCite-batchlogs\batch-20261217-2040`（G: 曾於 06:18 自行重新掛載，導致寫在 G: 的記錄檔中斷批次）。
 * **下一批指令**（在專案目錄執行；改用新的記錄檔名）：
   ```powershell
   $log="$env:LOCALAPPDATA\LexCite-batchlogs"; New-Item -ItemType Directory -Force $log | Out-Null
@@ -956,3 +956,7 @@ with tempfile.TemporaryDirectory() as tmp:
 * 使用者準備關機，停止 PID 4044（正在解壓 202501），已清除暫存目錄 `lexcite_step1_202501_*`。manifest 為 348／369 月（最後 202412），剩 21 個月（202501～202609），一批即可轉完。
 * 下次開機：在專案目錄執行第 10 節同一指令（記錄檔放 `%LOCALAPPDATA%\LexCite-batchlogs`），這最後一批會接著合併每日同步檔、產生分析表並驗證（`"ok": true`）。
 * 仍待使用者：提供 12-16、12-17 兩晚的 Cloud Run 記錄，以定位每日同步沒有產出的原因。
+
+#### 最後一批轉檔（2026-12-17 20:40，Claude Code）
+
+* 開機後接續：348／369 月，20:40 啟動 **PID 22304**（`%LOCALAPPDATA%\LexCite-batchlogs\batch-20261217-2040`），從 202501 開始，剩 21 個月；轉完後會合併每日同步檔、產生分析表並驗證。
