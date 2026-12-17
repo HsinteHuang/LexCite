@@ -994,3 +994,4 @@ with tempfile.TemporaryDirectory() as tmp:
 * Step 1：369／369 月；全文 22,735,134 列，其中每日同步 434 列（5 個檔）。parse_errors、missing_jid、invalid_records 都是 0；沒有 row count 不符；沒有缺 Step 2 或 Step 2 過期的月份；7 筆移除判決在所有表格都是 0。
 * 分析表（v1.0.0）：judgments_latest 22,735,132 列（同一 JID 出現在兩個來源的 2 筆，依最新版本去重）、citation_edges_latest 7,537,134 列、statute_mentions_latest 99,272,096 列。法院代碼：derived 32、static_confirmed 33、derived_court_only 6、insufficient_evidence 5、static_only 3；`unknown_court_codes` 43 個代碼僅供參考，沒有列入 problems。
 * 最後階段（產生分析表）約佔 15～19 GB 記憶體、耗時約 1.5 小時。
+* 筆數對帳（12-18，使用者問「不只少兩筆」）：月包 JSON 22,734,701 → 全文 22,734,700（202304 同包重複 1 筆）＋每日 434 = 22,735,134 → judgments_latest 22,735,132（跨來源重複 2 筆：`TPDM,115,審簡,2080,20260924,1` 在 202609 月包與 12-16 每日同步，`ILDM,111,訴,12,20220222,1` 在 202202 月包與 12-15 每日同步，各保留最新一份）。從原始 JSON 到分析表共少 3 筆，都是重複的判決字號；用 DuckDB 直接數不重複判決字號確認。
