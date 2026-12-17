@@ -222,7 +222,8 @@ class TestProcessDeletions(unittest.TestCase):
         repo_cases = SCRIPTS_DIR.parent / "src" / "data" / "cases"
         items = collect_site_jids(repo_cases)
         case_items = [x for x in items if x["role"] == "case"]
-        self.assertEqual(len(case_items), 7)
+        # One per case file, so adding a case does not break the test.
+        self.assertEqual(len(case_items), len(list(repo_cases.glob("*.json"))))
         self.assertGreater(len(items), 30)
 
     def test_d1_url_jid_matching_and_repo_34_citations(self):
