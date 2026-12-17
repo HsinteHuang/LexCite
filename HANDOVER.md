@@ -72,7 +72,7 @@
 | :--- | :--- | :--- |
 | 17 每日同步 | **已上線，試跑 3 晚驗收中** | `lexcite-jdoc-check` 每日 00:30 執行 `nightly.py`（站內公開檢查＋`daily_sync.py`），結果寫 Drive `LexCite/sync/`。首晚試跑（2026-12-15）：JList 單日 4,612 筆，約 2% 的 JDoc 回 API 端錯誤，隔晚重試 |
 | 18 監控與通知 | 告警已設定，待驗收 | Cloud Monitoring Email；白天手動執行一次（服務時段外必定失敗）確認收信 |
-| 第四批 全庫 DuckDB 轉檔 | **分批執行中** | `build_parquet.py --step all --max-hours 4.5`，輸出 `LEXCITE_PARQUET_DIR`；啟動與卡住判斷見 `worknote.md` 第四批第 10 節。最後一批完成時自動併入每日同步資料並產生分析表、法院代碼表與驗證報告 |
+| 第四批 全庫 DuckDB 轉檔 | **完成（2026-12-18 01:07）** | 369 個月包（199601～202609）＋ 5 個每日同步檔，全文 22,735,134 列（含每日 434 列）；分析表 `judgments_latest` 22,735,132 列、`citation_edges_latest` 7,537,134 列、`statute_mentions_latest` 99,272,096 列；驗證 `ok: true`、`problems: []`。新月包或每日同步檔以同一指令增量處理，見 `worknote.md` 第四批第 10 節 |
 
 ### 角色（2026-12-14 起）
 

@@ -987,3 +987,10 @@ with tempfile.TemporaryDirectory() as tmp:
 * 恢復前建議（待使用者決定）：縮短每晚同步時間（`--stop-at` 例如 02:00，約 1.5 小時，一個月約 16 萬 vCPU 秒），task timeout 同步縮短（例如 2 小時），避免卡住時跑滿 6 小時；需要時用 `--limit` 控制每晚抓取量。
 * 12-18 01:00 進度回報：分析表 judgments_latest（733 MB，00:28）、citation_edges_latest（80 MB，00:29）已完成，statute_mentions_latest 寫入中；PID 22304 持續運作（約 15 GB）。之後是驗證。
 * 12-18 使用者決定：先不改 GCP 設定（不調整 --stop-at／task timeout），同步維持暫停。
+
+#### 全庫轉檔完成（2026-12-18 01:07，Claude Code）
+
+* PID 22304 正常結束（exit 0），**驗證 `"ok": true`、`problems: []`**。記錄檔 `%LOCALAPPDATA%\LexCite-batchlogs\batch-20261217-2040.out.log`。
+* Step 1：369／369 月；全文 22,735,134 列，其中每日同步 434 列（5 個檔）。parse_errors、missing_jid、invalid_records 都是 0；沒有 row count 不符；沒有缺 Step 2 或 Step 2 過期的月份；7 筆移除判決在所有表格都是 0。
+* 分析表（v1.0.0）：judgments_latest 22,735,132 列（同一 JID 出現在兩個來源的 2 筆，依最新版本去重）、citation_edges_latest 7,537,134 列、statute_mentions_latest 99,272,096 列。法院代碼：derived 32、static_confirmed 33、derived_court_only 6、insufficient_evidence 5、static_only 3；`unknown_court_codes` 43 個代碼僅供參考，沒有列入 problems。
+* 最後階段（產生分析表）約佔 15～19 GB 記憶體、耗時約 1.5 小時。
